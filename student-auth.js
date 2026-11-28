@@ -89,6 +89,21 @@
       if(auth.currentUser && !auth.currentUser.emailVerified) await auth.signOut();
     } finally {button.disabled=false;}
   });
+  const forgotPassword=$("student-forgot-password");
+  if(forgotPassword) forgotPassword.addEventListener("click",async()=>{
+    const emailInput=$("student-email");
+    const email=emailInput.value.trim().toLowerCase();
+    if(!email){status.textContent="Enter your email address first.";emailInput.focus();return;}
+    if(!emailInput.checkValidity()){emailInput.reportValidity();return;}
+    forgotPassword.disabled=true;
+    status.textContent="Sending password reset email…";
+    try{
+      await auth.sendPasswordResetEmail(email,{url:window.location.origin+"/login.html",handleCodeInApp:false});
+      status.textContent="If an account exists for this email, a password reset link has been sent. Check your inbox and Spam/Junk.";
+    }catch(error){
+      status.textContent=error.code==="auth/invalid-email"?"Enter a valid email address.":"Could not send the reset email. Please try again later.";
+    }finally{forgotPassword.disabled=false;}
+  });
   if(dashboard) {
     auth.onAuthStateChanged(async user=>{
       if(!user){window.location.replace("login.html");return;}
