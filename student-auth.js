@@ -10,7 +10,7 @@
   const API = "https://zeueivmdzhkhonkyllij.supabase.co/functions/v1/user-management";
   const KEY = "sb_publishable_sTs9Niej0BbWOw1vITV_jA_utoWwsw3";
   // Replace with the Cloudflare Turnstile site key for pixelforge.jo3.org.
-  const TURNSTILE_SITE_KEY = "YOUR_CLOUDFLARE_TURNSTILE_SITE_KEY";
+  const TURNSTILE_SITE_KEY = "0x4AAAAAAGXIbLTdFJJNGaU0";
   const $ = id => document.getElementById(id);
   const status = $("student-status");
   if (!window.firebase) { if(status) status.textContent="Sign-in service did not load. Refresh and try again."; return; }
