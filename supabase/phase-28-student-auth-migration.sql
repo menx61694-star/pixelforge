@@ -18,6 +18,11 @@ update public.pixel_forge_students
 set legacy_firebase_uid = uid
 where legacy_firebase_uid is null;
 
+-- Normalize legacy email values before enforcing case-insensitive uniqueness.
+update public.pixel_forge_students
+set email = lower(trim(email))
+where email is not null;
+
 -- Fail safely rather than creating an ambiguous email-to-legacy-profile mapping.
 do $$
 begin
