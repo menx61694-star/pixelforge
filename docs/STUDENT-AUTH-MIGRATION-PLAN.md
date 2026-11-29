@@ -85,6 +85,10 @@ These values must be configured by the project owner in Supabase/Firebase/Google
 - Google OAuth client ID/secret and approved redirect URIs.
 - Supabase Auth site URL and redirect allow-list.
 
+## Phase 2 execution status
+
+The Phase 2 code and documentation artifacts are authored on the feature branch and the Deno Edge Function type-check has passed in GitHub Actions. The SQL migration has **not** been applied and the Edge Function has **not** been deployed. Phase 2 remains operationally pending until the owner applies the reviewed SQL, deploys the function when the full client is ready, and verifies the database/function checks in the setup guide. No production Student Portal pages have been switched.
+
 ## Rollout rule
 
 Do not switch production Student Portal pages to the new provider until Phase 2–5 are implemented and verified. Admin Firebase authentication remains untouched throughout.
