@@ -47,11 +47,11 @@ Keep the Admin Portal on Firebase Authentication and keep `pixel_forge_users` as
 - [x] Record required provider configuration and migration safeguards.
 
 ### Phase 2 — Database and server foundation
-- [ ] Add additive migration for Supabase Auth UUID, nullable email/phone, normalized identity constraints and safe legacy linkage.
-- [ ] Create dedicated student-auth/profile Edge Function; do not overload admin role authorization.
-- [ ] Preserve Turnstile/rate-limit/honeypot controls for public profile creation.
-- [ ] Add server-side ownership, suspended-account and duplicate-identity checks.
-- [ ] Add SQL verification/rollback notes; do not execute SQL automatically.
+- [x] Add additive migration for Supabase Auth UUID, nullable email/phone, normalized identity constraints and safe legacy linkage.
+- [x] Create dedicated student-profile Edge Function; do not overload admin role authorization.
+- [x] Preserve Turnstile and server-side IP/identity rate limits for public profile creation; honeypot input is supported.
+- [x] Add server-side token ownership, suspended-account and duplicate-identity checks.
+- [x] Add SQL verification/rollback notes; do not execute SQL automatically.
 
 ### Phase 3 — Student UI and client auth
 - [ ] Add Email OTP request + six-digit code verification.
