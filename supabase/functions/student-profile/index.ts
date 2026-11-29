@@ -69,7 +69,7 @@ async function authenticate(request: Request) {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data, error } = await verifier.auth.getUser(token);
-  if (error || !data.user || data.user.deleted_at) return null;
+  if (error || !data.user) return null;
   return data.user;
 }
 
