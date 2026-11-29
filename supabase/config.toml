@@ -15,6 +15,3 @@ verify_jwt = false
 
 [functions.mock-test-management]
 verify_jwt = false
-
-[functions.student-profile]
-verify_jwt = true
