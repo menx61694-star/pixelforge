@@ -76,7 +76,8 @@ async function authenticate(request: Request) {
 Deno.serve(async request => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: cors(request) });
   const origin = request.headers.get("Origin") ?? "";
-  if (!allowedOrigins.has(origin)) return json({ error: "Origin is not allowed." }, 403, request);
+  // Dashboard/server-to-server requests may omit Origin. Enforce the allowlist whenever a browser Origin is supplied; bearer-token authentication remains mandatory below.
+  if (origin && !allowedOrigins.has(origin)) return json({ error: "Origin is not allowed." }, 403, request);
   if (request.method !== "GET" && request.method !== "POST") return json({ error: "Method not allowed." }, 405, request);
 
   try {
