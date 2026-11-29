@@ -163,4 +163,6 @@ commit;
 -- alter table public.pixel_forge_students drop column if exists phone;
 -- alter table public.pixel_forge_students drop column if exists supabase_auth_uid;
 -- alter table public.pixel_forge_students drop column if exists legacy_firebase_uid;
+-- Only restore email NOT NULL if no phone-only profiles remain; otherwise keep email nullable.
+-- select count(*) from public.pixel_forge_students where email is null;
 -- alter table public.pixel_forge_students alter column email set not null;
