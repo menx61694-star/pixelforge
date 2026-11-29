@@ -101,7 +101,7 @@ Deno.serve(async request => {
     }
 
     const { data: emailMatches, error: emailError } = email
-      ? await db.from("pixel_forge_students").select("uid,supabase_auth_uid,email,phone,full_name,status,created_at").ilike("email", email).limit(2)
+      ? await db.from("pixel_forge_students").select("uid,supabase_auth_uid,email,phone,full_name,status,created_at").eq("email", email).limit(2)
       : { data: [], error: null };
     if (emailError) throw emailError;
     const { data: phoneMatches, error: phoneError } = phone
