@@ -6,14 +6,14 @@ create schema if not exists private;
 revoke all on schema private from public;
 grant usage on schema private to anon, authenticated, service_role;
 
-do $
+do $migration$
 begin
   if to_regprocedure('public.pixel_forge_has_permission(text)') is not null
      and to_regprocedure('private.pixel_forge_has_permission(text)') is null then
     alter function public.pixel_forge_has_permission(text) set schema private;
   end if;
 end;
-$;
+$migration$;
 
 revoke all on function private.pixel_forge_has_permission(text) from public, anon, authenticated;
 grant execute on function private.pixel_forge_has_permission(text) to anon, authenticated, service_role;
