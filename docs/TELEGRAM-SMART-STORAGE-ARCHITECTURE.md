@@ -194,9 +194,12 @@ Only expose this option when a valid Telegram message link can be generated and 
 - Test published/unpublished behavior, access control, large files, interrupted downloads, and range behavior.
 
 ### Phase 6 — Admin and Public Library integration
-- Add Telegram provider controls without changing existing provider behavior.
-- Normalize Telegram metadata into current Library card model.
+- Add a dedicated **Telegram Storage** tab in the Admin page; Telegram settings, connection status, uploads, jobs, retries, and Telegram-specific actions live only in this tab.
+- Keep the existing Google Drive Admin tab and its UI, handlers, API calls, permissions, and data flow unchanged. Do not refactor, rename, move, or reuse Google Drive controls for Telegram.
+- Implement Telegram admin UI and handlers as separate, provider-scoped modules/functions; do not modify Google Drive integration files unless a strictly shared interface change is proven necessary and separately reviewed.
+- Normalize Telegram metadata into the current Library card model through a new provider branch.
 - Preserve search, filters, tags, favorites, recents, and preview behavior.
+- Add regression checks confirming the Google Drive tab and existing Drive upload/list/publish/download paths remain unchanged.
 
 ### Phase 7 — Telegram-open mode
 - Generate a valid Telegram link only for accessible storage channel messages.
