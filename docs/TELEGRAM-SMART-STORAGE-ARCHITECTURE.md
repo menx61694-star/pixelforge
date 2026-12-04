@@ -46,6 +46,8 @@ Findings:
 12. `admin.js` contains a large shared admin controller with dedicated Google Drive DOM references and handlers. Telegram UI and handlers must be isolated in new, provider-scoped code to avoid touching Drive behavior.
 13. The repository references `https://pixelforge-z2in.onrender.com` as an allowed origin, but this alone does not prove that Render is the selected host for the new Python worker. No Render service configuration or persistent-disk/secret-store proof was found in the inspected repository.
 
+> **Architecture supersession notice (2026-12-04):** The server-hosted Python/FastAPI worker model described in Sections 3–10 below is an earlier alternative and is **not the selected deployment architecture**. The selected direction is the user-approved Android on-demand worker described in Section 11 and the authoritative queue/security contract in `TELEGRAM-ANDROID-WORKER-PROTOCOL.md`. Do not implement a hosted Python worker, deploy Telegram credentials to a hosted service, or treat the old endpoint list as current requirements. Sections 3–10 remain historical design context only; reconcile any useful requirements with the Android protocol before implementation.
+
 ## 3. Target architecture
 
 Browser (Admin / Library)
