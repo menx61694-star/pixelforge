@@ -35,6 +35,7 @@ chaquopy {
         version = "3.13"
         buildPython("python")
         pip {
+            options("--find-links", "$projectDir/wheels")
             install("Telethon==1.46.0")
         }
     }
