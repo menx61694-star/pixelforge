@@ -443,12 +443,14 @@ A separate `android-worker-spike/` project has been added on the feature branch.
 - Foreground service, notification, screen-off, OEM battery behavior, and device-switch tests remain out of scope.
 - No secrets or Telegram credentials are included.
 
-### CI status at documentation update
+### CI status — latest verified build
 
-- [x] Isolated spike scaffold committed.
-- [x] Key Gradle, Python smoke-test, and workflow files re-fetched from the feature branch.
-- [x] GitHub Actions run created for commit `65c9f1b76d91441d7f49f50abaad0e8e5edfc3ca`.
-- [ ] Wait for the Android APK build workflow to finish and inspect logs.
-- [ ] Install APK on Android 12+ arm64 device and confirm on-device PASS.
-- [ ] Test TLS/network separately.
-- Gate: the dependency spike is not accepted until the workflow build and on-device smoke test both pass.
+- [x] Isolated spike scaffold committed and key files re-fetched from the feature branch.
+- [x] CI configured to install Python 3.13 and build a local pure-Python `pyaes==1.6.1` wheel for Chaquopy.
+- [x] Latest GitHub Actions run for commit `3230b0ace27d74f87b79d0481e5a8731724f3c0d` completed with conclusion `success` (run #5, run ID `47349473615`).
+- [x] Job steps verified: Python 3.13 setup, local pyaes wheel build, Gradle setup, `assembleDebug`, and APK artifact upload all completed successfully.
+- [x] Debug APK artifact `pixelforge-telegram-worker-spike-debug` exists (21,862,476 bytes; SHA-256 `893ef6c108d0a3ad8329cab359092567fe418d07b1e1806538f036cd3c832e9c`; expires 2026-12-11).
+- [ ] Install APK on an Android 12+ arm64 device and confirm on-device Python/Telethon smoke test.
+- [ ] Test TLS/network separately on-device.
+- [ ] Test Telegram login-free client behavior, file transfer, foreground service, screen-off execution, and OEM battery behavior in later gated tests.
+- Gate: CI APK assembly is verified, but the dependency spike is not accepted until on-device smoke tests pass. No Telegram login, production Android implementation, or database migration before remaining gates pass.
