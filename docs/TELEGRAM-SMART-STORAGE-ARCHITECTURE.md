@@ -178,17 +178,19 @@ Only expose this option when a valid Telegram message link can be generated and 
 - [x] Replace the hosted-Python assumption with the selected Android on-demand worker; no paid hosting or hosted Telegram secrets. Chaquopy runtime and outbound HTTPS/TLS were tested on the first device.
 - [x] Review Telegram account safety and recovery requirements; private PixelForge channel ownership confirmed, Android Keystore-backed secret storage and device re-enrollment/revocation rules documented.
 - [x] Define and approve upload size, concurrency, temporary storage, staging retention, retry, and metadata retention limits (Section 16).
-- Gate: do not apply migration or start Telegram login until all pending checks pass.
+- Gate: Phase 0 audit/design checks are reconciled. The first-device runtime/authentication/small-transfer spike is evidence only; it does not authorize production schema changes or release. Production database objects remain gated until their additive migration, RLS, RPC, and rollback design is reviewed in the relevant implementation phase.
 
-### Phase 1 — Service foundation
-- Python project, dependency pinning, container build, health endpoints, internal authentication, structured logging, secret hygiene, unit tests.
-- No Telegram login until secure secret storage and persistent session handling are proven.
+### Phase 1 — Android service foundation
+- Build the native Kotlin companion app around the verified isolated Chaquopy/Telethon spike.
+- Implement explicit Server Off / Ready controls, foreground-service lifecycle, notification/permissions, capability report, network state, and lightweight supervisor.
+- Implement secure Android Keystore storage, backup exclusions, device enrollment scaffolding, structured redacted logs, and bounded worker invocation.
+- Add unit/contract tests for lifecycle state transitions and fail-closed behavior. Do not add production queue credentials or service-role keys to the APK.
 
-### Phase 2 — Telegram connection
-- Configure API ID/hash in server secrets.
-- Complete interactive account authorization outside chat.
-- Verify session persistence and access only to configured private channels.
-- Test reconnect/revocation and ensure personal chats are not enumerated.
+### Phase 2 — Telegram connection hardening
+- The first-device Telegram authorization and MTProto connectivity smoke test is already verified; do not repeat it as an uncompleted prerequisite.
+- Harden the in-app credential/session vault and document reconnect, revoke, clear-session, and replacement-device enrollment flows.
+- Verify access only to the configured private PixelForge channel; do not enumerate personal chats/dialogs.
+- Test session persistence across app restart and app update, plus explicit disconnect/revocation. Keep production credentials local to the device and never request secrets in chat.
 
 ### Phase 3 — Metadata and job persistence
 - Add reviewed additive migration and verification SQL.
