@@ -41,6 +41,10 @@ Findings:
 7. Existing Edge deployment workflow does not deploy a Python worker.
 8. Repository search found no existing Telethon implementation or root Python dependency manifest.
 9. The existing public library must not receive Telegram session credentials or raw Telegram file references.
+10. `admin.html` already has a dedicated Google Drive navigation entry and a separate `#google-drive` page; Telegram will receive its own navigation entry and page rather than being nested into or substituted for Drive.
+11. The role model has distinct `drive.read`, `drive.write`, and `drive.delete` permissions, while the private vault uses `vault.*`. Telegram permissions must be designed separately or explicitly scoped; do not silently reuse Drive permissions or alter Drive role behavior.
+12. `admin.js` contains a large shared admin controller with dedicated Google Drive DOM references and handlers. Telegram UI and handlers must be isolated in new, provider-scoped code to avoid touching Drive behavior.
+13. The repository references `https://pixelforge-z2in.onrender.com` as an allowed origin, but this alone does not prove that Render is the selected host for the new Python worker. No Render service configuration or persistent-disk/secret-store proof was found in the inspected repository.
 
 ## 3. Target architecture
 
@@ -165,8 +169,11 @@ Only expose this option when a valid Telegram message link can be generated and 
 - [x] Inspect Drive gateway authentication and authorization pattern.
 - [x] Inspect Library provider normalization and Admin upload entry points.
 - [x] Confirm Telethon requires a separate Python service.
+- [x] Inspect Admin navigation/page structure and confirm Telegram needs a separate page/tab from Google Drive.
+- [x] Inspect role-permission model and identify Drive-specific permissions that must remain untouched.
+- [x] Search repository for Python/Render worker deployment configuration; no worker configuration or persistent storage proof found. An existing Render origin is only a clue, not confirmation of the worker host.
 - [ ] Verify live production database constraints, RLS, and current row counts.
-- [ ] Verify hosting target, persistent secret storage, and outbound connectivity.
+- [ ] Confirm the Python worker hosting target, persistent secret storage, and outbound connectivity.
 - [ ] Review Telegram account safety and recovery requirements.
 - [ ] Define and approve upload size / retention / backup policy.
 - Gate: do not apply migration or start Telegram login until all pending checks pass.
