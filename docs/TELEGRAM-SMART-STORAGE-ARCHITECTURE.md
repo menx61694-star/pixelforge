@@ -11,7 +11,7 @@ Selected integration: Telethon (MTProto), using the user's existing Telegram acc
 - Keep one published-document index in Supabase.
 - Support admin upload, publish/unpublish, metadata listing, integrity checks, retryable jobs, and deletion lifecycle.
 - Support two delivery modes: (a) direct website download through a controlled backend stream, and (b) an explicit Telegram-open action where the viewer has access to the private storage channel.
-- Keep Telegram credentials and session material server-side only.
+- Keep Telegram API credentials and Telethon session only on the enrolled Android device in Keystore-backed app-private storage; never expose them to the browser, Supabase, hosted services, logs, or repository.
 
 ### Non-goals
 - Do not describe Telegram as guaranteed unlimited object storage or a CDN.
@@ -236,15 +236,15 @@ Threat scenarios to explicitly test: stolen/reused worker token, private-file ac
 - Verify Supabase and Google Drive upload, publish, unpublish, delete, and download remain unchanged.
 - Deploy to staging first; production only after explicit release approval.
 
-## 10. Information required from the user (only when reached)
+## 10. User input and secret-handling policy
 
-Do not request secrets in chat. When Phase 2 begins, ask the user to:
-1. Create Telegram API credentials at `my.telegram.org` and enter API ID/API Hash directly into the deployment secret manager.
-2. Confirm which private storage channel(s) to use or create.
-3. Complete Telegram OTP / two-step verification in the secure server authorization flow.
-4. Confirm a hosting account / service if one has not already been selected.
+The earlier hosted-worker onboarding checklist in this section is superseded by the Android on-demand worker decision in Section 11 and the approved protocol. Do not ask the user to configure a paid hosting account or enter Telegram API credentials into a server secret manager.
 
-The user has selected Telethon and their existing Telegram account. Hosting and channel setup can use the safest practical default until deployment credentials or a cost decision are genuinely required.
+When the in-app Telegram connection flow is ready for the user:
+- The user creates Telegram API credentials at `my.telegram.org` and enters API ID/API Hash directly into the Android app.
+- The user completes OTP and optional 2-step verification only inside the Android app.
+- Never request OTP, API Hash, 2FA password, StringSession, worker token, or signing secrets in ChatGPT or repository files.
+- A replacement Android device must be enrolled separately; do not transfer Keystore-bound session data.
 
 
 ## 11. Selected deployment direction — Android on-demand worker
