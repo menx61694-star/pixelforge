@@ -24,6 +24,7 @@
   const description = document.getElementById("library-description");
   const heading = document.getElementById("documents-heading");
   const search = document.getElementById("library-search-input");
+  const searchButton = search.closest(".library-search")?.querySelector("button");
   const categoryFilter = document.getElementById("library-category-filter");
   const typeFilter = document.getElementById("library-type-filter");
   const searchFilters = document.getElementById("library-search-filters");
@@ -38,6 +39,7 @@
   const grid = document.getElementById("document-grid");
   const count = document.getElementById("library-count");
   const cards = document.getElementById("category-grid");
+  const categoryHeading = cards?.previousElementSibling;
   const viewToolbar = document.getElementById("library-personal-toolbar");
   const viewHint = document.getElementById("library-view-hint");
   const FAVORITES_KEY = "pixelforge-library-favorites-v1";
@@ -75,6 +77,16 @@
     a.append(strong, span);
     cards.append(a);
   });
+  function syncSearchLayout() {
+    const searching = Boolean(search.value.trim());
+    root.classList.toggle("library-search-active", searching);
+    if (categoryHeading) categoryHeading.hidden = searching;
+    if (cards) cards.hidden = searching;
+    if (viewToolbar) viewToolbar.hidden = searching;
+    if (viewHint) viewHint.hidden = searching;
+    heading.textContent = searching ? "Search results" : (active ? active.name : "Published documents");
+    heading.setAttribute("aria-live", "polite");
+  }
   function showState(message, isError = false) {
     const p = document.createElement("p");
     p.className = "library-state" + (isError ? " error" : "");
@@ -120,6 +132,7 @@
   }
   function render() {
     const q = search.value.trim().toLowerCase();
+    syncSearchLayout();
     const selectedCategory = categoryFilter && !categoryFilter.disabled ? categoryFilter.value : (active ? active.slug : "all");
     const selectedType = typeFilter ? typeFilter.value : "all";
     const recentIds = new Set(state.recent.map(item => typeof item === "string" ? item : item?.id).filter(Boolean));
@@ -325,6 +338,15 @@
     render();
   });
   search.addEventListener("input", () => { state.visibleLimit = state.searchConfig.maxResults; render(); });
+  function submitSearch() {
+    render();
+    if (search.value.trim()) heading.scrollIntoView({ behavior: "smooth", block: "start" });
+    else search.focus();
+  }
+  searchButton?.addEventListener("click", event => { event.preventDefault(); submitSearch(); });
+  search.addEventListener("keydown", event => {
+    if (event.key === "Enter") { event.preventDefault(); submitSearch(); }
+  });
   categoryFilter?.addEventListener("change", () => { state.visibleLimit = state.searchConfig.maxResults; render(); });
   typeFilter?.addEventListener("change", () => { state.visibleLimit = state.searchConfig.maxResults; render(); });
   loadMoreButton?.addEventListener("click", () => { state.visibleLimit += state.searchConfig.maxResults; render(); });
