@@ -58,7 +58,16 @@ def connect(api_id: str, api_hash: str, session_string: str = "") -> str:
         authorized = bool(_run(_CLIENT.is_user_authorized()))
         return _result(ok=True, connected=bool(_CLIENT.is_connected()), authorized=authorized)
     except Exception as exc:
+        failed_client = _CLIENT
         _CLIENT = None
+        _API_ID = None
+        _API_HASH = None
+        _clear_login_challenge()
+        if failed_client is not None:
+            try:
+                _run(failed_client.disconnect())
+            except Exception:
+                pass
         return _result(ok=False, code=type(exc).__name__)
 
 
