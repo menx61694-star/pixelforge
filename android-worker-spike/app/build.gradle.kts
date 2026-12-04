@@ -33,6 +33,7 @@ android {
 chaquopy {
     defaultConfig {
         version = "3.13"
+        buildPython("python")
         pip {
             install("Telethon==1.46.0")
         }
