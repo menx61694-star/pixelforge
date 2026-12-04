@@ -150,9 +150,40 @@ Before writing migration SQL or implementing the worker API:
 
 - [x] User-provided Android screenshot: Telegram authorization and authenticated MTProto connection passed.
 - [x] User-provided Android screenshot: 32 KiB Saved Messages upload/download, SHA-256 integrity, and temporary test-message cleanup passed.
-- [ ] Protocol proposal reviewed/approved.
+- [x] Internal technical review completed; user approval still pending.
 - [ ] Pairing, worker token, atomic claim, lease, heartbeat, and staging RPCs implemented and tested.
 - [ ] Android foreground supervisor implemented and tested.
 - [ ] Cross-device Android 12+ matrix and screen-off/reboot/OEM behavior tested.
 - [ ] Production database migration reviewed, approved, and applied.
 - [ ] PixelForge Admin/Library integration and Google Drive regression suite passed.
+
+
+## 12. Internal technical review — required refinements before approval
+
+Review outcome: **conditionally sound design; not approved for implementation yet**. The following details must be made explicit in the implementation contract:
+
+1. **Separate device heartbeat from job lease renewal.** A Server Ready heartbeat proves device presence only. It must not extend a job lease unless that worker currently owns the matching job and presents its current lease secret. Job progress/lease renewal must be bounded and must not permit an idle worker to hold a job indefinitely.
+2. **Define idempotency at the database boundary.** Upload job creation needs a caller-generated idempotency key and a unique constraint scoped to the owner/provider/operation. Completion must use a stable Telegram destination/message reference and prevent duplicate published-document rows after retries or lease expiry.
+3. **Make integrity checks authoritative.** The worker-reported byte count and SHA-256 are claims, not independent proof. The server must verify staged-object size/hash itself before publication; Telegram upload/download verification must compare the actual local stream against the server-approved expected values. Never mark success solely from client-supplied metadata.
+4. **Harden staging capabilities.** Signed upload/download capabilities must be restricted to one random object path, one operation, a short expiry, and a maximum byte size where supported. Do not accept client-selected storage paths. Define cleanup for abandoned uploads, expired jobs, and partial objects.
+5. **Protect Android secrets from backup and migration.** Exclude Telegram session material, worker token ciphertext, and Keystore-dependent data from Android Auto Backup/device transfer. A replacement phone must be enrolled as a new device; do not copy a Keystore-bound session blob to another phone. Revoke the old device independently.
+6. **Specify Android foreground-service lifecycle by API level.** Server Ready must be started by an explicit user action while the app is visible; do not promise silent start after reboot or remote wake-up. Android 12+ restricts background foreground-service starts. Android 14+ requires the matching foreground-service type permission. For target API 35+, a `dataSync` foreground service has a six-hour total limit per 24-hour period and must handle `onTimeout`; the supervisor design must account for this rather than running a permanent dataSync service.
+7. **Bound resource use.** Before implementation, define max file size, concurrent transfers (currently one per Telegram account), temporary disk quota, chunk size, network timeout, retry/backoff limits, staging retention, and behavior when free disk space is low.
+8. **Keep provider boundaries explicit.** Telegram-specific tables/RPCs/permissions and Admin UI must remain separate. Existing Google Drive and Supabase paths must not be altered; regression tests remain a release gate.
+
+Official platform constraints checked during this review:
+- Supabase secret/service-role keys bypass RLS and must remain server-side only.
+- Android 12+ restricts foreground-service starts from background.
+- Android 14+ requires declared foreground-service types and matching permissions.
+- Android 15+ applies a six-hour/24-hour limit to target-35 `dataSync` foreground services.
+
+## 13. Approval gates still open
+
+No production migration or worker API implementation may begin until the user confirms:
+- The protocol design, including the refinements in Section 12.
+- Initial maximum file size, temporary-storage ceiling, staging retention, and retry window.
+- The private Telegram storage channel is owned/administered by the connected account.
+- The first release includes both upload and website download (or explicitly selects a smaller first milestone).
+- The first Android test device model and Android version/API level.
+
+The exact device model/version was not supplied in the repository evidence at review time. The existing minimum target remains Android 12/API 31; device-specific behavior is still unverified.
