@@ -383,3 +383,40 @@ The choice is architectural, not yet proven for Telethon. Before adopting it in 
 - [ ] Verify foreground-service behavior and permissions across Android 12+ versions.
 - [ ] Measure APK size, RAM, storage, startup, screen-off behavior, and battery/network use.
 - Gate: no production Android runtime implementation until the dependency spike passes. If it fails, document the failure and review alternatives before switching runtime.
+
+
+## 14. Chaquopy + Telethon dependency compatibility pre-check
+
+### Documentation findings (research only; not a build test)
+
+- Current Chaquopy documentation lists version 17.2.0, Python 3.10–3.15, Android Gradle Plugin 7.3–9.5, and minimum Android API 24.
+- Current documented ABIs include `arm64-v8a` and `x86_64`; 32-bit `armeabi-v7a` is available only with Python 3.11 and older. A production APK must declare its ABI filters explicitly.
+- Chaquopy 17.2.0 supports Python 3.13. Python 3.13 is the initial candidate for the spike, not yet a locked production choice.
+- Telethon's current stable installation guide documents `cryptg` as optional. Without it, Telethon uses the pure-Python `pyaes` implementation. `aiohttp` is optional for WebDocument downloads; it is not a baseline requirement for ordinary Telegram file transfers. Avoid `cryptg` in the first spike because it adds native-wheel/ABI complexity.
+- These documents establish a plausible dependency path, not proof that the complete Telethon dependency graph builds or runs on Android.
+
+### Repository and execution-environment audit
+
+- The PixelForge repository has no root Android Gradle project or existing Android companion module at the inspected branch.
+- The inspected workspace has Java available, but no `gradle`, `adb`, or Android SDK command available. Therefore an APK build, emulator install, or Android runtime test cannot be truthfully reported from this environment.
+- Do not insert an unverified Android Gradle project into the website repository just to claim a dependency test. Keep the Android spike isolated from the existing web app and Google Drive implementation.
+
+### Spike configuration to test in a separate Android sample project
+
+- Chaquopy Gradle plugin: 17.2.0.
+- Candidate Python: 3.13.
+- Initial ABI: `arm64-v8a` (add `x86_64` only for emulator testing; do not include 32-bit ABI with Python 3.13).
+- Initial Python requirement: `Telethon` only; do not require `cryptg`, `Pillow`, or `hachoir` for the first import/connectivity smoke test.
+- Smoke test: import `telethon`, instantiate `TelegramClient` with dummy non-secret values without connecting or logging in, create/write/delete a small file in app-private storage, and perform a TLS request from the Android runtime.
+- Follow-up test: test upload/download with a dedicated test account/channel only after the dependency/build smoke test passes and credentials are provisioned securely outside chat.
+
+### Result and gate
+
+- [x] Official Chaquopy version/Python/AGP/API/ABI matrix reviewed.
+- [x] Telethon optional native acceleration path identified; keep `cryptg` out of initial spike.
+- [x] PixelForge repo checked for existing Android Gradle module; none found in inspected paths.
+- [x] Current workspace checked for build prerequisites; Gradle, Android SDK and adb are unavailable.
+- [ ] Create/build the isolated Android sample in an Android-capable environment.
+- [ ] Verify Telethon import, client construction, TLS and app-private file I/O on arm64-v8a.
+- [ ] Verify APK on Android 12 and a newer Android version.
+- Gate: dependency compatibility remains **unverified** until the isolated sample builds and runs on an Android device/emulator. Do not start Telegram login, production Android implementation, or database migration before this gate passes.
