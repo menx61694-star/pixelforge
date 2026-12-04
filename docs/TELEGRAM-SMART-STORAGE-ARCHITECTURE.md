@@ -174,10 +174,10 @@ Only expose this option when a valid Telegram message link can be generated and 
 - [x] Inspect Admin navigation/page structure and confirm Telegram needs a separate page/tab from Google Drive.
 - [x] Inspect role-permission model and identify Drive-specific permissions that must remain untouched.
 - [x] Search repository for Python/Render worker deployment configuration; no worker configuration or persistent storage proof found. An existing Render origin is only a clue, not confirmation of the worker host.
-- [ ] Verify live production database constraints, RLS, and current row counts.
-- [ ] Confirm the Python worker hosting target, persistent secret storage, and outbound connectivity.
-- [ ] Review Telegram account safety and recovery requirements.
-- [ ] Define and approve upload size / retention / backup policy.
+- [x] Verify live production database constraints, RLS, and current row counts (read-only audit; 56 existing published rows remain Google Drive; no Telegram rows or migration).
+- [x] Replace the hosted-Python assumption with the selected Android on-demand worker; no paid hosting or hosted Telegram secrets. Chaquopy runtime and outbound HTTPS/TLS were tested on the first device.
+- [x] Review Telegram account safety and recovery requirements; private PixelForge channel ownership confirmed, Android Keystore-backed secret storage and device re-enrollment/revocation rules documented.
+- [x] Define and approve upload size, concurrency, temporary storage, staging retention, retry, and metadata retention limits (Section 16).
 - Gate: do not apply migration or start Telegram login until all pending checks pass.
 
 ### Phase 1 — Service foundation
@@ -267,13 +267,13 @@ This is an on-demand *worker* design, not a guarantee that a fully powered-down 
 ### Phase 0 additions and gate
 
 - [x] User selected Android as the worker machine and on-demand job execution as the desired operating model.
-- [ ] Confirm exact Android phone model and Android version.
-- [ ] Verify device RAM/storage headroom and OEM background-process restrictions.
-- [ ] Choose and test the supported supervisor runtime (Termux-based or a small native Android foreground service); do not assume Termux will remain alive until tested on the actual phone.
-- [ ] Verify reboot recovery, screen-off network behavior, battery impact, and recovery after force-stop/network loss.
-- [ ] Design and review least-privilege worker authentication, atomic job claiming, leases, heartbeat, and retry semantics.
-- [ ] Confirm upload-size, temporary-download/staging, retention, and backup limits for the local-device workflow.
-- Gate: do not begin Telegram login, create production database objects, or claim on-demand availability until the phone-specific runtime and secure queue protocol have passed review.
+- [x] Confirm exact Android phone model and Android version: itel S23, Android 12/API 31.
+- [x] Record device capacity: 4 GB RAM and 50 GB free storage. OEM background-process restrictions and battery behavior remain untested.
+- [x] Select native Kotlin supervisor + embedded Python/Chaquopy; isolated runtime/dependency spike passed on the itel S23. Production supervisor lifecycle is not implemented.
+- [ ] Release validation pending: verify reboot recovery, screen-off network behavior, battery impact, and recovery after force-stop/network loss on representative devices.
+- [x] Design and review least-privilege worker authentication, atomic job claiming, leases, heartbeat, and retry semantics in the user-approved protocol. Production RPCs are not implemented.
+- [x] Confirm upload-size, temporary-download/staging, retention, and backup limits for the local-device workflow; approved baseline is recorded in Section 16 and the protocol.
+- Gate status: the isolated runtime spike passed on the first device and the secure queue protocol/resource limits were reviewed and approved. Telegram authentication and a small real transfer were subsequently tested. Production queue/RPC/database objects and the foreground supervisor remain unimplemented; do not claim production on-demand availability.
 
 
 ## 12. Device compatibility policy — Android 12 and newer
@@ -331,12 +331,12 @@ For each test device:
 ### Revised Phase 0 device gate
 
 - [x] User set minimum supported Android version to Android 12 (API 31) and requested device-independent support for later versions.
-- [ ] Select the portable runtime implementation and validate its ABI/package availability across Android 12+.
-- [ ] Define Server Off / Ready / Busy / Restricted state transitions and user-visible notification behavior.
+- [x] Select native Kotlin + Chaquopy and validate Telethon import/client construction, app-private storage, and HTTPS/TLS on the itel S23 arm64-v8a device. Cross-device ABI/package availability remains a release validation item.
+- [x] Define Server Off / Ready / Busy / Restricted state semantics in the protocol. Actual foreground-service transitions and notification behavior remain unimplemented and must be tested before release.
 - [ ] Implement a device capability report; do not assume all Android 12+ OEM builds behave identically.
 - [ ] Validate the compatibility matrix on representative devices before declaring broad support.
-- [ ] Complete least-privilege worker authentication, atomic job claim/lease/heartbeat, retry and local staging/retention design.
-- Gate: no claim of universal Android 12+ background availability. Support is conditional on the runtime/ABI and device-specific validation; jobs remain queued whenever the device is unavailable.
+- [x] Complete review of least-privilege worker authentication, atomic job claim/lease/heartbeat, retry, and local staging/retention design. Implementation and tests remain open.
+- Gate: no claim of universal Android 12+ background availability. The dependency spike is verified only on the itel S23; capability reporting, foreground-service behavior, OEM lifecycle testing, and the representative-device matrix remain release gates. Jobs remain queued whenever the device is unavailable.
 
 
 ## 13. Portable Android runtime decision — native supervisor + embedded Python
@@ -380,10 +380,10 @@ The choice is architectural, not yet proven for Telethon. Before adopting it in 
 ### Status
 
 - [x] Selected native Kotlin supervisor + embedded Python/Chaquopy as the proposed portable baseline.
-- [ ] Prove Telethon and dependencies install/import on the selected Chaquopy/Python/ABI combination.
-- [ ] Verify Android Gradle Plugin compatibility with the existing repository build toolchain (if an Android companion module is added).
-- [ ] Verify foreground-service behavior and permissions across Android 12+ versions.
-- [ ] Measure APK size, RAM, storage, startup, screen-off behavior, and battery/network use.
+- [x] Prove Telethon 1.46.0 and dependencies install/import on Chaquopy 17.2.0 / Python 3.13 / arm64-v8a on the itel S23.
+- [x] Verify the isolated Android spike builds with AGP 8.13.2 / Gradle 8.13. This is a standalone spike, not an Android module integrated into the website repository.
+- [ ] Release validation pending: verify foreground-service behavior and permissions across Android 12+ versions.
+- [ ] Release validation pending: measure APK size, RAM, storage, startup, screen-off behavior, and battery/network use across representative devices.
 - Gate: no production Android runtime implementation until the dependency spike passes. If it fails, document the failure and review alternatives before switching runtime.
 
 
@@ -418,10 +418,10 @@ The choice is architectural, not yet proven for Telethon. Before adopting it in 
 - [x] Telethon optional native acceleration path identified; keep `cryptg` out of initial spike.
 - [x] PixelForge repo checked for existing Android Gradle module; none found in inspected paths.
 - [x] Current workspace checked for build prerequisites; Gradle, Android SDK and adb are unavailable.
-- [ ] Create/build the isolated Android sample in an Android-capable environment.
-- [ ] Verify Telethon import, client construction, TLS and app-private file I/O on arm64-v8a.
-- [ ] Verify APK on Android 12 and a newer Android version.
-- Gate: dependency compatibility remains **unverified** until the isolated sample builds and runs on an Android device/emulator. Do not start Telegram login, production Android implementation, or database migration before this gate passes.
+- [x] Create/build the isolated Android sample in an Android-capable CI environment.
+- [x] Verify Telethon import, client construction, TLS and app-private file I/O on arm64-v8a on the itel S23.
+- [x] Verify APK on Android 12/API 31 (itel S23). A newer Android version is not yet device-tested; broad compatibility remains unverified.
+- Gate: the initial dependency/runtime spike is verified on one Android 12/API 31 device. This does not verify cross-version compatibility or the production supervisor lifecycle. Telegram authentication and a small test transfer have since passed; production worker implementation and migration remain separately gated.
 
 
 ## 15. Isolated Android spike scaffold
@@ -459,10 +459,10 @@ A separate `android-worker-spike/` project has been added on the feature branch.
 - [x] Android Keystore AES-GCM vault added for API credentials and session; OTP and 2FA password are not persisted. No chats/dialogs/messages are enumerated.
 - [x] Python auth module syntax check passed in GitHub Actions.
 - [x] APK build and artifact upload for the auth scaffold passed in run #10 (run ID `47355219666`). Artifact `pixelforge-telegram-worker-spike-debug`, 21,873,401 bytes, SHA-256 `b7ada4ba4ed4cd1f468de05da804c2461749d64fe078a65092351885560d7072`, expires 2026-12-11.
-- [ ] Install this new auth-flow APK and validate the local credential vault, Telegram code delivery, OTP/2FA flow, and authenticated MTProto `get_me()` check using the user's own test account. No credentials or OTP should be shared in chat.
-- [ ] Test real file transfer with a dedicated test account/channel only after authenticated MTProto connectivity passes.
+- [x] Install the auth-flow APK and validate the local credential vault, Telegram authorization/OTP flow, and authenticated MTProto `get_me()` check on the user's own account. No credentials or OTP were shared in chat.
+- [x] Test a small real upload/download through the authenticated MTProto connection; 32 KiB Saved Messages transfer, SHA-256 integrity, and temporary test-message cleanup passed. Production channel workflow and large-file tests remain pending.
 - [ ] Test foreground service, screen-off execution, and OEM battery behavior in later gated tests.
-- Gate: CI APK assembly and the initial on-device Telethon/storage smoke test are verified. The initial dependency/runtime smoke gate (Telethon import, client construction, private storage, HTTPS/TLS) is verified. Auth-flow scaffold and APK build are verified, but on-device Telegram authorization/MTProto and real transfers remain pending. No Telegram login, production Android implementation, or database migration before remaining gates pass.
+- Gate: CI APK assembly, the initial dependency/runtime smoke test, on-device Telegram authorization/MTProto connectivity, and a 32 KiB upload/download integrity test are verified on the itel S23. Foreground supervisor lifecycle, cross-device behavior, production queue/RPCs, production channel workflows, and end-to-end PixelForge integration remain pending. No production migration or release is authorized by these spike results.
 
 
 ## 16. Approved resource-limit baseline
