@@ -12,6 +12,7 @@ on:
       - feature/security-logs-ip-retention-90d
       - main
       - feature/public-homepage-refresh
+      - feat/telegram-smart-storage
     paths:
       - "supabase/functions/google-drive-oauth/**"
       - "supabase/functions/google-drive-files/**"
