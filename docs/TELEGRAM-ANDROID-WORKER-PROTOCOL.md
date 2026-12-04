@@ -158,8 +158,12 @@ The protocol and resource-limit baseline have been approved. Do not reopen those
 
 ## 11. Current verification status
 
-- [x] User-provided Android screenshot: Telegram authorization and authenticated MTProto connection passed.
-- [x] User-provided Android screenshot: 32 KiB Saved Messages upload/download, SHA-256 integrity, and temporary test-message cleanup passed.
+- [x] User-provided Android screenshot: Telegram authorization and authenticated MTProto connection passed on the itel S23 (Android 12/API 31).
+- [x] User-provided Android screenshot: 32 KiB Saved Messages upload/download, SHA-256 integrity, and temporary test-message cleanup passed on the itel S23.
+- [x] Chaquopy/Telethon dependency spike passed on the first device: Telethon import/client construction, HTTPS/TLS certificate verification, and app-private file I/O.
+- [x] Private PixelForge storage channel ownership confirmed for the same Telegram account authenticated in the Android worker.
+- [ ] Production foreground supervisor, pairing/token lifecycle, atomic queue claim, lease/heartbeat RPCs, and staging capabilities remain unimplemented and untested.
+- [ ] Screen-off, reboot, force-stop/network-loss recovery, OEM battery behavior, capability reporting, and representative Android 12+ cross-device matrix remain untested.
 - [x] Internal technical review completed.
 - [x] User approved the refined protocol.
 - [x] User approved and froze the initial resource-limit baseline in Section 4.
@@ -191,7 +195,7 @@ Official platform constraints checked during this review:
 
 ## 13. Approval gates still open
 
-Protocol design, resource-limit baseline, private-channel ownership, and the first test device are confirmed. The following implementation and release gates remain open:
+Protocol design and resource-limit baseline are user-approved; private-channel ownership and first-device runtime/authentication/small-transfer tests are confirmed. The following implementation and release gates remain open:
 - The Android foreground supervisor and queue/lease behavior must be implemented and tested.
 - Pairing, worker-token lifecycle, atomic claim, lease, heartbeat, and staging RPCs must be implemented and tested.
 - Upload and website direct-download flows must pass end-to-end integrity, authorization, retry, and failure-recovery tests.
