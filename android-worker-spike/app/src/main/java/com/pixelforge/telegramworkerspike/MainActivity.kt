@@ -68,7 +68,7 @@ class MainActivity : Activity() {
         apiId = field("Telegram API ID")
         apiHash = field("Telegram API Hash", secret = true)
         phone = field("Phone number with country code, e.g. +91…")
-        loginCode = field("Telegram login code")
+        loginCode = field("Telegram login code", secret = true)
         twoFactorLabel = TextView(this).apply {
             text = "Telegram 2-step verification password (only if requested)"
             textSize = 13f
@@ -103,7 +103,6 @@ class MainActivity : Activity() {
             val savedId = vault.get(KEY_API_ID) ?: return
             val savedHash = vault.get(KEY_API_HASH) ?: return
             apiId.setText(savedId)
-            apiHash.setText(savedHash)
             val savedSession = vault.get(KEY_SESSION).orEmpty()
             setStatus("Reconnecting with encrypted on-device credentials…")
             runPython("connect", savedId, savedHash, savedSession) { result ->
@@ -121,6 +120,7 @@ class MainActivity : Activity() {
     private fun connectAndSave() {
         val id = apiId.text.toString().trim()
         val hash = apiHash.text.toString().trim()
+        apiHash.text.clear()
         if (id.isBlank() || hash.length != 32) {
             setStatus("Enter a valid API ID and 32-character API Hash.")
             return
