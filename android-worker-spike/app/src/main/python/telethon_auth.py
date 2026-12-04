@@ -73,14 +73,20 @@ def connect(api_id: str, api_hash: str, session_string: str = "") -> str:
 
 def request_code(phone: str) -> str:
     global _PHONE, _PHONE_CODE_HASH
+    # A new challenge invalidates any previously issued phone/code-hash pair.
+    _clear_login_challenge()
     if _CLIENT is None or not _CLIENT.is_connected():
         return _result(ok=False, code="NOT_CONNECTED")
     try:
         sent = _run(_CLIENT.send_code_request(phone))
+        challenge_hash = getattr(sent, "phone_code_hash", None)
+        if not challenge_hash:
+            return _result(ok=False, code="CODE_CHALLENGE_MISSING")
         _PHONE = phone
-        _PHONE_CODE_HASH = sent.phone_code_hash
+        _PHONE_CODE_HASH = challenge_hash
         return _result(ok=True, code_type=type(sent).__name__)
     except Exception as exc:
+        _clear_login_challenge()
         return _result(ok=False, code=type(exc).__name__)
 
 
