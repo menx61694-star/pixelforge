@@ -28,6 +28,11 @@ jobs:
       - name: Verify build Python
         run: python --version
 
+      - name: Enforce Android manifest security baseline
+        run: |
+          grep -q 'android:allowBackup="false"' android-worker-spike/app/src/main/AndroidManifest.xml
+          grep -q 'android:usesCleartextTraffic="false"' android-worker-spike/app/src/main/AndroidManifest.xml
+
       - name: Compile Telethon modules
         run: python -m py_compile android-worker-spike/app/src/main/python/telethon_auth.py android-worker-spike/app/src/main/python/telethon_smoke.py
 
