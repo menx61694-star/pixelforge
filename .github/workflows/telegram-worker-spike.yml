@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   assemble:
-    name: Build isolated Chaquopy APK
+    name: Build stable-signed Chaquopy APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -28,7 +28,7 @@ jobs:
       - name: Verify build Python
         run: python --version
 
-      - name: Compile Telethon auth module
+      - name: Compile Telethon modules
         run: python -m py_compile android-worker-spike/app/src/main/python/telethon_auth.py android-worker-spike/app/src/main/python/telethon_smoke.py
 
       - name: Build pure-Python pyaes wheel for Chaquopy
@@ -48,13 +48,38 @@ jobs:
         with:
           gradle-version: "8.13"
 
-      - name: Build debug APK
-        run: gradle -p android-worker-spike assembleDebug --stacktrace
+      - name: Validate signing secrets and decode keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Missing ANDROID_KEYSTORE_BASE64 repository secret"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/pixelforge-signing"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pixelforge-signing/release.jks"
+          test -s "$RUNNER_TEMP/pixelforge-signing/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/pixelforge-signing/release.jks" >> "$GITHUB_ENV"
 
-      - name: Upload debug APK
+      - name: Build stable-signed debug APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "::error::Missing ANDROID_KEYSTORE_PASSWORD repository secret"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "::error::Missing ANDROID_KEY_ALIAS repository secret"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "::error::Missing ANDROID_KEY_PASSWORD repository secret"; exit 1; }
+          gradle -p android-worker-spike assembleDebug --stacktrace
+
+      - name: Verify APK signature and version
+        run: |
+          APK="android-worker-spike/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/aapt" dump badging "$APK" | grep -E "package:|application-label:"
+
+      - name: Upload stable-signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: pixelforge-telegram-worker-spike-debug
+          name: pixelforge-telegram-worker-stable-signed
           path: android-worker-spike/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
