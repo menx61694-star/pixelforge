@@ -169,7 +169,10 @@ class MainActivity : Activity() {
             return
         }
         setStatus("Verifying login code…")
-        runPython("verify_code", code) { result ->\n            loginCode.text.clear()\n            handleAuthResult(result)\n        }
+        runPython("verify_code", code) { result ->
+            loginCode.text.clear()
+            handleAuthResult(result)
+        }
     }
 
     private fun verifyTwoFactor() {
