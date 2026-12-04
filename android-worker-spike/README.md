@@ -32,14 +32,15 @@ The GitHub Actions workflow compiles the Python modules and builds the debug APK
 3. Enter your phone number in international format, request a code, and enter the code inside the app.
 4. If Telegram asks for 2-step verification, enter the password only inside the app.
 5. Confirm the authenticated MTProto test. The app should report connected/authorized without listing personal chats.
-6. Use **Disconnect & clear saved secrets** to disconnect and delete encrypted credentials/session from this app.
+6. After authorization, optionally tap **Upload + download 32 KiB test file (Saved Messages)**. This explicitly sends a temporary generated probe to your own Saved Messages, downloads it, verifies SHA-256, and attempts to delete that test message. It does not touch existing chats/files.
+7. Use **Disconnect & clear saved secrets** to disconnect and delete encrypted credentials/session from this app.
 
 OTP and 2-step passwords are not saved. The Telegram session and API credentials are encrypted in app-private preferences using an Android Keystore AES-GCM key. Android backup is disabled for this sample.
 
 ## Explicit limitations
 
-- The login flow has not been validated against a real Telegram account until the user runs it on-device.
-- The sample does not upload/download files, inspect personal chats, or access arbitrary dialogs.
+- The login flow has been validated on the user's Android device; real file transfer remains pending until the user runs the new transfer test on-device.
+- The user-triggered transfer test sends one generated 32 KiB probe to the authenticated account's Saved Messages, downloads that exact message, checks byte count and SHA-256, then attempts to delete the test message. It does not enumerate dialogs or inspect existing messages/files.
 - The current Python authorization module keeps the in-progress login client and phone-code hash in process memory; a process death during login requires requesting a fresh code.
 - Foreground service, screen-off execution, OEM battery behavior, job queue, and broad Android 12+ compatibility remain untested.
 - The sample is not production-ready and does not contain production storage integration.
