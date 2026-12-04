@@ -226,3 +226,49 @@ Do not request secrets in chat. When Phase 2 begins, ask the user to:
 4. Confirm a hosting account / service if one has not already been selected.
 
 The user has selected Telethon and their existing Telegram account. Hosting and channel setup can use the safest practical default until deployment credentials or a cost decision are genuinely required.
+
+
+## 11. Selected deployment direction — Android on-demand worker
+
+User decision:
+- Worker machine: user's Android phone.
+- Availability target: phone is normally with the user; Telegram processing should start when a PixelForge job is waiting, rather than keeping a heavy Telethon transfer process active while idle.
+- Hosting services requiring payment-card verification are not selected.
+
+### Runtime model
+
+Use a lightweight Android-side supervisor and an on-demand transfer worker:
+
+1. A small supervisor checks the authenticated Supabase job queue while the device is available.
+2. When a Telegram job is claimed, the supervisor starts the Telethon worker for that job.
+3. The worker processes the bounded job, records progress/result, and exits after completion or a controlled failure.
+4. The supervisor remains available for the next job; it must not keep a transfer loop or open transfer resources running while idle.
+5. Admin status must distinguish `device_offline`, `supervisor_online`, `worker_busy`, `telegram_disconnected`, and `ready`. A queued job must never be shown as running until the phone has actually claimed it.
+
+### Important Android limitation
+
+This is an on-demand *worker* design, not a guarantee that a fully powered-down process can be remotely started. If Android kills the supervisor, force-stops Termux, reboots, suspends its network, or applies OEM battery restrictions, Supabase cannot directly wake a process that is no longer running. Therefore:
+- The supervisor needs a supported Android background/foreground execution strategy and a measured polling interval.
+- Termux:Boot may be evaluated for reboot recovery, but it is not proof of uninterrupted operation.
+- Battery-optimization exemptions and a wake lock may improve availability but do not guarantee it.
+- The UI must show last heartbeat and queue delay; do not promise instant start or 24×7 uptime before device-specific soak tests.
+- If the user explicitly force-stops the app or the phone is off, jobs remain queued and resume after the supervisor reconnects.
+
+### Network and security boundary
+
+- The Android phone makes outbound authenticated requests to Supabase; no public inbound phone IP, router port-forwarding, or public tunnel is required for queue polling.
+- Do not put the Supabase service-role key in the Android app, Termux scripts, browser, or repository.
+- Before implementation, define a narrowly scoped worker identity and atomic job-claim/lease/heartbeat RPCs. A job lease must expire safely if the phone disappears mid-job.
+- Keep Telegram API credentials and the Telethon session only on the Android device in app-private/protected storage. Never ask the user to paste OTP, API hash, or session material into ChatGPT.
+- The Android supervisor must process only configured Telegram storage jobs and allowlisted private channel(s).
+
+### Phase 0 additions and gate
+
+- [x] User selected Android as the worker machine and on-demand job execution as the desired operating model.
+- [ ] Confirm exact Android phone model and Android version.
+- [ ] Verify device RAM/storage headroom and OEM background-process restrictions.
+- [ ] Choose and test the supported supervisor runtime (Termux-based or a small native Android foreground service); do not assume Termux will remain alive until tested on the actual phone.
+- [ ] Verify reboot recovery, screen-off network behavior, battery impact, and recovery after force-stop/network loss.
+- [ ] Design and review least-privilege worker authentication, atomic job claiming, leases, heartbeat, and retry semantics.
+- [ ] Confirm upload-size, temporary-download/staging, retention, and backup limits for the local-device workflow.
+- Gate: do not begin Telegram login, create production database objects, or claim on-demand availability until the phone-specific runtime and secure queue protocol have passed review.
