@@ -37,7 +37,11 @@ insert into public.pixel_forge_role_permissions (role, permission, allowed) valu
 ('viewer','dashboard.view',true),('viewer','activity.view',true),('viewer','vault.read',true),('viewer','vault.write',false),('viewer','vault.delete',false),('viewer','vault.publish',false),('viewer','drive.read',true),('viewer','drive.write',false),('viewer','drive.delete',false),('viewer','users.manage',false),('viewer','roles.manage',false)
 on conflict (role, permission) do nothing;
 
-create or replace function public.pixel_forge_has_permission(p_permission text)
+create schema if not exists private;
+revoke all on schema private from public;
+grant usage on schema private to anon, authenticated, service_role;
+
+create or replace function private.pixel_forge_has_permission(p_permission text)
 returns boolean
 language sql
 stable
@@ -64,13 +68,13 @@ stable
 security definer
 set search_path = ''
 as $$
-  select public.pixel_forge_has_permission('users.manage')
+  select private.pixel_forge_has_permission('users.manage')
     and p_target_uid <> '5PcOkyDEcNc1puSeB2lQ6dLFVOF2';
 $$;
 
-revoke all on function public.pixel_forge_has_permission(text) from public, anon, authenticated;
+revoke all on function private.pixel_forge_has_permission(text) from public, anon, authenticated;
 revoke all on function public.pixel_forge_user_can_manage(text) from public, anon, authenticated;
-grant execute on function public.pixel_forge_has_permission(text) to anon, authenticated, service_role;
+grant execute on function private.pixel_forge_has_permission(text) to anon, authenticated, service_role;
 grant execute on function public.pixel_forge_user_can_manage(text) to service_role;
 
 -- Add role-aware permissive policies. Existing restrictive owner policies are
@@ -80,7 +84,7 @@ create policy "PixelForge role select private documents" on storage.objects
 for select to anon, authenticated
 using (
   bucket_id = 'private-documents'
-  and public.pixel_forge_has_permission('vault.read')
+  and private.pixel_forge_has_permission('vault.read')
   and (storage.foldername(name))[1] = (select auth.jwt() ->> 'sub')
 );
 
@@ -89,7 +93,7 @@ create policy "PixelForge role insert private documents" on storage.objects
 for insert to anon, authenticated
 with check (
   bucket_id = 'private-documents'
-  and public.pixel_forge_has_permission('vault.write')
+  and private.pixel_forge_has_permission('vault.write')
   and (storage.foldername(name))[1] = (select auth.jwt() ->> 'sub')
 );
 
@@ -98,12 +102,12 @@ create policy "PixelForge role update private documents" on storage.objects
 for update to anon, authenticated
 using (
   bucket_id = 'private-documents'
-  and public.pixel_forge_has_permission('vault.write')
+  and private.pixel_forge_has_permission('vault.write')
   and (storage.foldername(name))[1] = (select auth.jwt() ->> 'sub')
 )
 with check (
   bucket_id = 'private-documents'
-  and public.pixel_forge_has_permission('vault.write')
+  and private.pixel_forge_has_permission('vault.write')
   and (storage.foldername(name))[1] = (select auth.jwt() ->> 'sub')
 );
 
@@ -112,7 +116,7 @@ create policy "PixelForge role delete private documents" on storage.objects
 for delete to anon, authenticated
 using (
   bucket_id = 'private-documents'
-  and public.pixel_forge_has_permission('vault.delete')
+  and private.pixel_forge_has_permission('vault.delete')
   and (storage.foldername(name))[1] = (select auth.jwt() ->> 'sub')
 );
 
@@ -123,7 +127,7 @@ create policy "PixelForge role insert public documents" on storage.objects
 for insert to anon, authenticated
 with check (
   bucket_id = 'public-documents'
-  and public.pixel_forge_has_permission('vault.publish')
+  and private.pixel_forge_has_permission('vault.publish')
   and split_part(name, '/', 2) like ((select auth.jwt() ->> 'sub') || '-%')
 );
 
@@ -132,12 +136,12 @@ create policy "PixelForge role update public documents" on storage.objects
 for update to anon, authenticated
 using (
   bucket_id = 'public-documents'
-  and public.pixel_forge_has_permission('vault.publish')
+  and private.pixel_forge_has_permission('vault.publish')
   and split_part(name, '/', 2) like ((select auth.jwt() ->> 'sub') || '-%')
 )
 with check (
   bucket_id = 'public-documents'
-  and public.pixel_forge_has_permission('vault.publish')
+  and private.pixel_forge_has_permission('vault.publish')
   and split_part(name, '/', 2) like ((select auth.jwt() ->> 'sub') || '-%')
 );
 
@@ -146,7 +150,7 @@ create policy "PixelForge role delete public documents" on storage.objects
 for delete to anon, authenticated
 using (
   bucket_id = 'public-documents'
-  and public.pixel_forge_has_permission('vault.publish')
+  and private.pixel_forge_has_permission('vault.publish')
   and split_part(name, '/', 2) like ((select auth.jwt() ->> 'sub') || '-%')
 );
 
@@ -157,7 +161,7 @@ on storage.objects using (
   bucket_id = 'public-documents'
   or (
     bucket_id = 'private-documents'
-    and public.pixel_forge_has_permission('vault.read')
+    and private.pixel_forge_has_permission('vault.read')
     and (storage.foldername(name))[1] = (select auth.jwt() ->> 'sub')
   )
 );
@@ -167,11 +171,11 @@ on storage.objects with check (
   bucket_id in ('private-documents','public-documents')
   and (
     (bucket_id = 'private-documents'
-      and public.pixel_forge_has_permission('vault.write')
+      and private.pixel_forge_has_permission('vault.write')
       and (storage.foldername(name))[1] = (select auth.jwt() ->> 'sub'))
     or
     (bucket_id = 'public-documents'
-      and public.pixel_forge_has_permission('vault.publish')
+      and private.pixel_forge_has_permission('vault.publish')
       and split_part(name, '/', 2) like (select auth.jwt() ->> 'sub') || '-%')
   )
 );
@@ -179,31 +183,31 @@ on storage.objects with check (
 alter policy "PixelForge owner restrict update private documents"
 on storage.objects using (
   (bucket_id = 'private-documents'
-    and public.pixel_forge_has_permission('vault.write')
+    and private.pixel_forge_has_permission('vault.write')
     and (storage.foldername(name))[1] = (select auth.jwt() ->> 'sub'))
   or
   (bucket_id = 'public-documents'
-    and public.pixel_forge_has_permission('vault.publish')
+    and private.pixel_forge_has_permission('vault.publish')
     and split_part(name, '/', 2) like (select auth.jwt() ->> 'sub') || '-%')
 )
 with check (
   (bucket_id = 'private-documents'
-    and public.pixel_forge_has_permission('vault.write')
+    and private.pixel_forge_has_permission('vault.write')
     and (storage.foldername(name))[1] = (select auth.jwt() ->> 'sub'))
   or
   (bucket_id = 'public-documents'
-    and public.pixel_forge_has_permission('vault.publish')
+    and private.pixel_forge_has_permission('vault.publish')
     and split_part(name, '/', 2) like (select auth.jwt() ->> 'sub') || '-%')
 );
 
 alter policy "PixelForge owner restrict delete private documents"
 on storage.objects using (
   (bucket_id = 'private-documents'
-    and public.pixel_forge_has_permission('vault.delete')
+    and private.pixel_forge_has_permission('vault.delete')
     and (storage.foldername(name))[1] = (select auth.jwt() ->> 'sub'))
   or
   (bucket_id = 'public-documents'
-    and public.pixel_forge_has_permission('vault.publish')
+    and private.pixel_forge_has_permission('vault.publish')
     and split_part(name, '/', 2) like (select auth.jwt() ->> 'sub') || '-%')
 );
 
