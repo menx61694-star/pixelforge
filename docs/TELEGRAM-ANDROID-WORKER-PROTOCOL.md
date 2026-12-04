@@ -150,9 +150,9 @@ RLS should deny browser access to worker credentials, pairing challenges, and jo
 
 Before writing migration SQL or implementing the worker API:
 - [x] First supervisor test device recorded: itel S23, Android 12/API 31, 4 GB RAM, 50 GB free storage.
-- Confirm the private Telegram storage channel is owned/administered by the connected Telegram account.
+- [x] User confirmed the private PixelForge storage channel is owned by the same Telegram account authenticated in the Android worker.
 - First-release scope remains both admin upload and website direct download, plus the separately selected Open in Telegram mode; end-to-end implementation tests remain release gates.
-- Confirm the app can remain in user-started Server Ready mode during expected usage; no silent always-on guarantee is possible.
+- [x] User selected the Android phone as the on-demand worker; Server Ready remains a user-controlled mode, with no silent always-on guarantee.
 
 The protocol and resource-limit baseline have been approved. Do not reopen those decisions without concrete test evidence or a security/platform requirement.
 
