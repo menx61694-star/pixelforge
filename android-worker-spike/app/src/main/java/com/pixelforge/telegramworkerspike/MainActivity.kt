@@ -78,6 +78,7 @@ class MainActivity : Activity() {
         action("3. Verify login code") { verifyCode() }
         action("4. Verify 2-step password") { verifyTwoFactor() }
         action("5. Test authenticated MTProto connection") { testMtproto() }
+        action("6. Upload + download 32 KiB test file (Saved Messages)") { testFileTransfer() }
         action("Disconnect & clear saved secrets") { disconnectAndClear() }
 
         status = TextView(this).apply {
@@ -189,6 +190,26 @@ class MainActivity : Activity() {
             setStatus(if (json.optBoolean("ok") && json.optString("mtproto") == "PASS") {
                 "MTProto: PASS\nConnected and authorized. No chats or messages were enumerated."
             } else "MTProto test failed: ${json.optString("code")}")
+        }
+    }
+
+    private fun testFileTransfer() {
+        setStatus(
+            "This sends a temporary 32 KiB test file to your own Telegram Saved Messages, " +
+                "downloads it, checks SHA-256, then attempts to delete the Telegram test message. " +
+                "No existing chats or files are accessed."
+        )
+        runPython("test_file_transfer", applicationContext.filesDir.absolutePath) { result ->
+            val json = JSONObject(result)
+            setStatus(if (json.optBoolean("ok")) {
+                "File transfer: PASS\\nUpload: ${json.optString("upload")}\\n" +
+                    "Download: ${json.optString("download")}\\nIntegrity: ${json.optString("integrity")}\\n" +
+                    "Bytes: ${json.optInt("bytes")}\\nSHA-256: ${json.optString("sha256")}\\n" +
+                    "Temporary Telegram test message was deleted where Telegram accepted the delete request."
+            } else {
+                "File transfer failed: ${json.optString("code")}\\n" +
+                    "If upload completed before failure, check Saved Messages for a temporary test file."
+            })
         }
     }
 
