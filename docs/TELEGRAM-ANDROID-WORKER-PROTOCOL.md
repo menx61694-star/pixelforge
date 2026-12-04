@@ -128,7 +128,7 @@ RLS should deny browser access to worker credentials, pairing challenges, and jo
 
 - Server Off: no polling; jobs remain queued.
 - Server Ready: visible foreground service maintains a lightweight authenticated heartbeat/queue poll.
-- Worker Busy: one bounded Telethon operation runs with progress reporting.
+- Worker Busy: up to 2 bounded Telethon transfers may run concurrently, subject to the approved per-device/account limit and safe session handling; each reports progress.
 - Restricted/offline: heartbeat expires; admin shows device unavailable; jobs remain queued or become retry-eligible after lease expiry.
 - Force-stop, phone power-off, network loss, or OEM process termination cannot be remotely bypassed. Do not promise instant wake-up or 24×7 availability.
 - Poll interval, foreground-service type/permissions, Android 12+ background restrictions, notification permission, Doze, reboot recovery, and OEM battery behavior require device testing before production.
@@ -149,9 +149,9 @@ RLS should deny browser access to worker credentials, pairing challenges, and jo
 ## 10. Decisions still required
 
 Before writing migration SQL or implementing the worker API:
-- Confirm the exact Android device model, Android version/API level, RAM, and available storage for the first supervisor test.
+- [x] First supervisor test device recorded: itel S23, Android 12/API 31, 4 GB RAM, 50 GB free storage.
 - Confirm the private Telegram storage channel is owned/administered by the connected Telegram account.
-- Confirm the first release includes both upload and website download; the intended final product goal is both.
+- First-release scope remains both admin upload and website direct download, plus the separately selected Open in Telegram mode; end-to-end implementation tests remain release gates.
 - Confirm the app can remain in user-started Server Ready mode during expected usage; no silent always-on guarantee is possible.
 
 The protocol and resource-limit baseline have been approved. Do not reopen those decisions without concrete test evidence or a security/platform requirement.
@@ -180,7 +180,7 @@ Review outcome: **conditionally sound design; not approved for implementation ye
 4. **Harden staging capabilities.** Signed upload/download capabilities must be restricted to one random object path, one operation, a short expiry, and a maximum byte size where supported. Do not accept client-selected storage paths. Define cleanup for abandoned uploads, expired jobs, and partial objects.
 5. **Protect Android secrets from backup and migration.** Exclude Telegram session material, worker token ciphertext, and Keystore-dependent data from Android Auto Backup/device transfer. A replacement phone must be enrolled as a new device; do not copy a Keystore-bound session blob to another phone. Revoke the old device independently.
 6. **Specify Android foreground-service lifecycle by API level.** Server Ready must be started by an explicit user action while the app is visible; do not promise silent start after reboot or remote wake-up. Android 12+ restricts background foreground-service starts. Android 14+ requires the matching foreground-service type permission. For target API 35+, a `dataSync` foreground service has a six-hour total limit per 24-hour period and must handle `onTimeout`; the supervisor design must account for this rather than running a permanent dataSync service.
-7. **Bound resource use.** Before implementation, define max file size, concurrent transfers (currently one per Telegram account), temporary disk quota, chunk size, network timeout, retry/backoff limits, staging retention, and behavior when free disk space is low.
+7. **Bound resource use.** Before implementation, define max file size, concurrent transfers (approved baseline: at most 2 per enrolled device/account), temporary disk quota, chunk size, network timeout, retry/backoff limits, staging retention, and behavior when free disk space is low.
 8. **Keep provider boundaries explicit.** Telegram-specific tables/RPCs/permissions and Admin UI must remain separate. Existing Google Drive and Supabase paths must not be altered; regression tests remain a release gate.
 
 Official platform constraints checked during this review:
@@ -191,10 +191,10 @@ Official platform constraints checked during this review:
 
 ## 13. Approval gates still open
 
-Protocol design and the initial resource-limit baseline are approved. No production migration or worker API implementation may begin until these remaining facts/gates are confirmed:
-- The private Telegram storage channel is owned/administered by the connected account.
-- The first release includes both upload and website download.
-- The first Android test device model, Android version/API level, RAM, and available storage are recorded.
-- The Android foreground supervisor and queue/lease behavior pass their implementation and device tests.
+Protocol design, resource-limit baseline, private-channel ownership, and the first test device are confirmed. The following implementation and release gates remain open:
+- The Android foreground supervisor and queue/lease behavior must be implemented and tested.
+- Pairing, worker-token lifecycle, atomic claim, lease, heartbeat, and staging RPCs must be implemented and tested.
+- Upload and website direct-download flows must pass end-to-end integrity, authorization, retry, and failure-recovery tests.
+- Google Drive and Supabase provider regression tests must pass unchanged before release.
 
 The supported minimum remains Android 12/API 31. Broad Android 12+ compatibility is not verified merely by the minimum target; representative device/OEM testing remains mandatory.
