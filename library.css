@@ -36,3 +36,11 @@
 .category-card strong,.category-card span,.document-card h3,.document-card p{overflow-wrap:anywhere;word-break:normal}
 @media(max-width:800px){.category-grid,.document-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.category-grid,.document-grid{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Search mode: put matching documents directly below the search controls. */
+.library-search-active .library-heading[hidden],
+.library-search-active #category-grid[hidden],
+.library-search-active #library-personal-toolbar[hidden],
+.library-search-active #library-view-hint[hidden]{display:none!important}
+#documents-heading{scroll-margin-top:24px}
