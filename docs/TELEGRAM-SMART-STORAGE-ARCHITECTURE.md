@@ -272,3 +272,66 @@ This is an on-demand *worker* design, not a guarantee that a fully powered-down 
 - [ ] Design and review least-privilege worker authentication, atomic job claiming, leases, heartbeat, and retry semantics.
 - [ ] Confirm upload-size, temporary-download/staging, retention, and backup limits for the local-device workflow.
 - Gate: do not begin Telegram login, create production database objects, or claim on-demand availability until the phone-specific runtime and secure queue protocol have passed review.
+
+
+## 12. Device compatibility policy — Android 12 and newer
+
+User requirement:
+- The Android worker must be designed for a range of phones because the user may switch devices.
+- Minimum supported Android version: Android 12 (API 31).
+- Target compatibility: Android 12 and every later Android release supported by the chosen runtime; do not bind the design to one handset model.
+
+### Compatibility principles
+
+- Treat Android API level and OEM battery policy as separate compatibility dimensions. Android 12+ alone does not guarantee background execution.
+- Keep the Telegram job protocol and Python/Telethon worker device-independent. Device-specific behavior belongs in a small supervisor/runtime adapter.
+- On first setup, detect and report Android version/API level, CPU ABI, available storage, battery-optimization state, notification permission state, and whether the supervisor is permitted to run.
+- Do not hard-code one phone model, vendor, screen size, or CPU ABI.
+- Fail closed with a clear compatibility message when the device cannot safely run the selected Python/Telethon runtime; do not silently lose jobs.
+
+### Android platform constraints to design for
+
+- Android 12 / API 31+: background foreground-service starts are restricted, with limited exemptions. The app must not assume a background job can always start a foreground service.
+- Android 13 / API 33+: notification permission behavior must be handled; the user must be able to see the active server/worker state when a foreground notification is required.
+- Android 14 / API 34+: foreground services require valid declared service types and matching permissions/prerequisites.
+- Android 15 and later: re-check current foreground-service, background-start, and execution-time rules against the exact target SDK before release.
+- WorkManager is suitable for deferrable/retryable work, but periodic work has a minimum 15-minute interval and is not an instant job-wakeup mechanism.
+- OEM battery managers may impose additional restrictions beyond Android API-level rules. Test screen-off, Doze, app standby, reboot, and vendor-specific battery settings on representative devices.
+
+### Proposed user-facing operating modes
+
+1. **Server Off:** no queue listener; new Telegram jobs remain queued in Supabase. No instant wake-up is promised.
+2. **Server Ready:** user starts the supervisor while PixelForge is expected to use Telegram. A visible persistent notification indicates that the phone is available. The lightweight supervisor checks/receives jobs; the Telethon transfer worker starts only after a job is claimed.
+3. **Worker Busy:** a claimed upload/download runs with visible progress. On completion, the transfer worker exits and the supervisor returns to Ready.
+4. **Disconnected / Restricted:** heartbeat expires or Android prevents execution; Admin shows the phone as unavailable and leaves jobs queued for retry.
+
+This explicit Ready/Off control is the portable baseline. Any push-triggered wake-up optimization is optional and must be tested separately; it cannot be the only mechanism relied on for correctness.
+
+### Cross-device validation matrix
+
+Before claiming support for a phone:
+- Android 12 (API 31) baseline device.
+- Android 13 (API 33) device, including notification permission handling.
+- Android 14 (API 34) device, including foreground-service type/permission validation.
+- Newer Android release(s) available at release time.
+- At least two OEM battery-management implementations where practical.
+
+For each test device:
+- Install/setup from a clean state and verify CPU ABI/runtime availability.
+- Start Server Ready from the visible app/terminal and verify notification/heartbeat.
+- Lock screen and verify queue pickup and bounded transfer behavior.
+- Test Wi-Fi to mobile-data transition and temporary network loss.
+- Reboot and verify the documented manual/boot recovery path.
+- Test app process kill and explicit force-stop; confirm jobs remain queued and do not become falsely marked as running.
+- Measure idle battery/network use and transfer memory/storage headroom.
+- Verify switching to a different Android 12+ phone can re-register the worker without migrating or exposing the Telegram session; session migration must be a deliberate secure re-authorization/recovery action.
+
+### Revised Phase 0 device gate
+
+- [x] User set minimum supported Android version to Android 12 (API 31) and requested device-independent support for later versions.
+- [ ] Select the portable runtime implementation and validate its ABI/package availability across Android 12+.
+- [ ] Define Server Off / Ready / Busy / Restricted state transitions and user-visible notification behavior.
+- [ ] Implement a device capability report; do not assume all Android 12+ OEM builds behave identically.
+- [ ] Validate the compatibility matrix on representative devices before declaring broad support.
+- [ ] Complete least-privilege worker authentication, atomic job claim/lease/heartbeat, retry and local staging/retention design.
+- Gate: no claim of universal Android 12+ background availability. Support is conditional on the runtime/ABI and device-specific validation; jobs remain queued whenever the device is unavailable.
