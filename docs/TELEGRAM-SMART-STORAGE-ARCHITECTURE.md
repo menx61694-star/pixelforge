@@ -335,3 +335,51 @@ For each test device:
 - [ ] Validate the compatibility matrix on representative devices before declaring broad support.
 - [ ] Complete least-privilege worker authentication, atomic job claim/lease/heartbeat, retry and local staging/retention design.
 - Gate: no claim of universal Android 12+ background availability. Support is conditional on the runtime/ABI and device-specific validation; jobs remain queued whenever the device is unavailable.
+
+
+## 13. Portable Android runtime decision — native supervisor + embedded Python
+
+### Decision
+
+Use a small native Android companion app as the supported runtime:
+- Kotlin owns the Android lifecycle, Server Off/Ready controls, foreground notification, capability checks, network state, and supervisor.
+- A user-visible foreground service runs the lightweight supervisor while Server Ready is enabled.
+- Embed Python with the current open-source Chaquopy Gradle plugin; invoke the Telethon job handler from Kotlin only after an authenticated job is claimed.
+- The Telethon transfer handler runs as a bounded task inside the app process, reports progress/results to the supervisor, and releases resources after each job.
+- WorkManager may be used for deferrable recovery/maintenance, but not as an instant queue listener or a substitute for a visible Ready service.
+- Keep the Python worker logic in a device-independent module so it can be tested separately and potentially reused by another supported runtime later.
+
+### Why this is the baseline instead of Termux
+
+- Termux is useful for development experiments, but its own project README warns that Android 12+ may kill phantom processes and processes using excessive CPU. Therefore it is not a safe default for a user-facing cross-device service.
+- A native foreground service gives the app an explicit, user-visible Ready state and lets Android-specific lifecycle/permission handling live in Kotlin rather than relying on a terminal process.
+- Chaquopy is documented as open-source/free, supports Android API 24+, and supports current Android ABIs including arm64-v8a and x86_64; older 32-bit ARM support is limited to older Python versions. The build must select only the ABIs actually tested and required.
+- This choice avoids requiring Termux installation and separate plugin apps on every phone. It does not eliminate Android/OEM background restrictions.
+
+### Mandatory dependency spike before implementation
+
+The choice is architectural, not yet proven for Telethon. Before adopting it in the app:
+1. Build a throwaway minimal Android test app with Kotlin + Chaquopy; do not modify the PixelForge website/Admin or Google Drive code for this spike.
+2. Verify the selected Python version and Chaquopy plugin build against the project's actual Android Gradle Plugin/Gradle toolchain.
+3. Install Telethon and its required dependencies for Android arm64-v8a; verify imports and login-free client construction. Do not enter account credentials during this test.
+4. Verify TLS/network access, file read/write in app-private storage, cancellation, bounded transfer task lifecycle, and clean shutdown.
+5. Verify APK size, startup time, memory use, and compatibility on Android 12/API 31 and a newer Android release.
+6. Investigate any package requiring native extensions (for example optional acceleration packages); do not make optional native acceleration a hard dependency.
+7. If Telethon or a required dependency cannot be built/reliably run with Chaquopy, stop and compare a Python-for-Android service-only build or a Termux-based explicitly user-managed fallback. Do not silently change the chosen runtime.
+
+### Android execution behavior
+
+- Server Ready is started from a visible user action and displays a persistent notification while the supervisor is active.
+- The service must use the correct foreground-service type and permissions for the actual transfer behavior and target SDK. Re-check current Android 14+ type prerequisites and Android 15+ data-sync timeout/boot restrictions at implementation time.
+- Android 12+ background-start restrictions mean a background push must not be assumed to start the service in every circumstance. If the app is Off or the OS has restricted it, leave jobs queued and notify the user when the app next becomes available.
+- No silent always-on claim: the user controls Ready/Off, sees heartbeat and last contact, and can stop the service.
+- Termux may remain a developer diagnostic tool only; it is not the production runtime baseline.
+
+### Status
+
+- [x] Selected native Kotlin supervisor + embedded Python/Chaquopy as the proposed portable baseline.
+- [ ] Prove Telethon and dependencies install/import on the selected Chaquopy/Python/ABI combination.
+- [ ] Verify Android Gradle Plugin compatibility with the existing repository build toolchain (if an Android companion module is added).
+- [ ] Verify foreground-service behavior and permissions across Android 12+ versions.
+- [ ] Measure APK size, RAM, storage, startup, screen-off behavior, and battery/network use.
+- Gate: no production Android runtime implementation until the dependency spike passes. If it fails, document the failure and review alternatives before switching runtime.
