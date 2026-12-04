@@ -1,15 +1,19 @@
-# PixelForge Telegram Worker — isolated Android dependency spike
+# PixelForge Telegram Worker — isolated Android spike
 
-This is a throwaway compatibility test only. It is intentionally isolated from the PixelForge website, Admin UI, Supabase functions, and Google Drive implementation.
+This Android sample remains isolated from the PixelForge website, Admin UI, Supabase functions, production database, and Google Drive implementation.
 
-## What it tests
+## Current checks
 
 - Chaquopy 17.2.0 + Python 3.13 packaging.
-- Telethon 1.46.0 import on Android.
-- Construction of a TelegramClient using an empty StringSession and dummy API values (no login or network connection).
-- Read/write/delete in the app-private files directory.
-
-It does **not** test Telegram authentication, upload/download, foreground services, screen-off execution, battery behavior, or broad Android 12+ OEM compatibility.
+- Telethon 1.46.0 import and login-free client construction.
+- App-private file read/write/delete.
+- HTTPS/TLS certificate verification.
+- Local Telegram MTProto authorization flow scaffold:
+  - API ID and API Hash entered only in this app.
+  - Phone login code and optional 2-step verification entered only in this app.
+  - API credentials and Telethon StringSession encrypted with AES-GCM using a non-exportable Android Keystore key.
+  - No chats, dialogs, contacts, or messages are enumerated.
+  - Authenticated connection test calls only `get_me()` to verify authorization.
 
 ## Build
 
@@ -19,14 +23,23 @@ Requires JDK 17, Android SDK Platform 36, and Gradle 8.13.
 gradle -p android-worker-spike assembleDebug
 ```
 
-Install the resulting APK on an Android 12+ arm64 device. On launch, the screen displays the Python/Telethon smoke-test result.
+The GitHub Actions workflow compiles the Python modules and builds the debug APK. Install on an Android 12+ arm64 device for runtime validation.
 
-The `x86_64` ABI is included for emulator testing. Python 3.13 is 64-bit only; 32-bit ARM is intentionally excluded.
+## Local setup and security
 
-## Security
+1. Create your own Telegram API application at https://my.telegram.org.
+2. Enter the API ID and API Hash directly into the installed app. Never paste them into ChatGPT or commit them.
+3. Enter your phone number in international format, request a code, and enter the code inside the app.
+4. If Telegram asks for 2-step verification, enter the password only inside the app.
+5. Confirm the authenticated MTProto test. The app should report connected/authorized without listing personal chats.
+6. Use **Disconnect & clear saved secrets** to disconnect and delete encrypted credentials/session from this app.
 
-No Telegram API ID/hash, phone number, OTP, session string, Firebase token, Supabase key, or service-role secret is stored in this spike. Do not add real credentials here.
+OTP and 2-step passwords are not saved. The Telegram session and API credentials are encrypted in app-private preferences using an Android Keystore AES-GCM key. Android backup is disabled for this sample.
 
-## Acceptance
+## Explicit limitations
 
-The build job passing proves APK packaging only. Runtime compatibility is accepted only after the app is installed and the on-device screen reports PASS. Network/TLS and transfer tests remain separate gates.
+- The login flow has not been validated against a real Telegram account until the user runs it on-device.
+- The sample does not upload/download files, inspect personal chats, or access arbitrary dialogs.
+- The current Python authorization module keeps the in-progress login client and phone-code hash in process memory; a process death during login requires requesting a fresh code.
+- Foreground service, screen-off execution, OEM battery behavior, job queue, and broad Android 12+ compatibility remain untested.
+- The sample is not production-ready and does not contain production storage integration.
