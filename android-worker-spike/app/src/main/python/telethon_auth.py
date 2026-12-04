@@ -37,8 +37,14 @@ def connect(api_id: str, api_hash: str, session_string: str = "") -> str:
     global _CLIENT, _API_ID, _API_HASH
     try:
         parsed_id = int(api_id)
-        if parsed_id <= 0 or len(api_hash) != 32:
-            return _result(ok=False, code="INVALID_CREDENTIAL_FORMAT")
+    except (TypeError, ValueError):
+        _clear_login_challenge()
+        return _result(ok=False, code="INVALID_CREDENTIAL_FORMAT")
+    if parsed_id <= 0 or not isinstance(api_hash, str) or len(api_hash) != 32:
+        _clear_login_challenge()
+        return _result(ok=False, code="INVALID_CREDENTIAL_FORMAT")
+
+    try:
         if _CLIENT is not None:
             try:
                 _run(_CLIENT.disconnect())
