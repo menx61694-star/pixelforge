@@ -2,6 +2,7 @@ package com.pixelforge.telegramworkerspike
 
 import android.app.Activity
 import android.os.Bundle
+import android.view.WindowManager
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -26,6 +27,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         vault = SecretVault(this)
         buildScreen()
         restoreSavedConnection()
@@ -40,8 +42,12 @@ class MainActivity : Activity() {
             EditText(this).apply {
                 hint = hintText
                 textSize = 16f
-                if (secret) transformationMethod =
-                    android.text.method.PasswordTransformationMethod.getInstance()
+                if (secret) {
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
+                    importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
+                }
                 content.addView(this, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             }
         fun action(label: String, task: () -> Unit) {
@@ -114,12 +120,23 @@ class MainActivity : Activity() {
             setStatus("Enter a valid API ID and 32-character API Hash.")
             return
         }
+        val savedSession = try {
+            vault.get(KEY_SESSION).orEmpty()
+        } catch (_: Exception) {
+            setStatus("Saved session is unavailable. Clear the local vault and sign in again.")
+            return
+        }
         setStatus("Connecting to Telegram…")
-        runPython("connect", id, hash, vault.get(KEY_SESSION).orEmpty()) { result ->
+        runPython("connect", id, hash, savedSession) { result ->
             val json = JSONObject(result)
             if (json.optBoolean("ok")) {
-                vault.put(KEY_API_ID, id)
-                vault.put(KEY_API_HASH, hash)
+                try {
+                    vault.put(KEY_API_ID, id)
+                    vault.put(KEY_API_HASH, hash)
+                } catch (_: Exception) {
+                    setStatus("Encrypted credential storage failed. Disconnect and clear the local vault before retrying.")
+                    return@runPython
+                }
                 setStatus("MTProto transport connected. Account authorized: ${json.optBoolean("authorized")}.\nNext: send login code if not authorized.")
             } else setStatus("Connection failed: ${json.optString("code")}")
         }
@@ -147,7 +164,7 @@ class MainActivity : Activity() {
             return
         }
         setStatus("Verifying login code…")
-        runPython("verify_code", code) { result -> handleAuthResult(result) }
+        runPython("verify_code", code) { result ->\n            loginCode.text.clear()\n            handleAuthResult(result)\n        }
     }
 
     private fun verifyTwoFactor() {
@@ -173,7 +190,14 @@ class MainActivity : Activity() {
             }
             json.optBoolean("ok") && json.optBoolean("authorized") -> {
                 val session = json.optString("session")
-                if (session.isNotBlank()) vault.put(KEY_SESSION, session)
+                if (session.isNotBlank()) {
+                    try {
+                        vault.put(KEY_SESSION, session)
+                    } catch (_: Exception) {
+                        setStatus("Telegram authorized, but encrypted session storage failed. Disconnect and clear local data; do not use this device as a worker yet.")
+                        return
+                    }
+                }
                 twoFactorLabel.visibility = android.view.View.GONE
                 twoFactor.visibility = android.view.View.GONE
                 loginCode.text.clear()
@@ -216,7 +240,12 @@ class MainActivity : Activity() {
     private fun disconnectAndClear() {
         setStatus("Disconnecting and clearing encrypted credentials/session…")
         runPython("disconnect") {
-            vault.clearAll()
+            try {
+                vault.clearAll()
+            } catch (_: Exception) {
+                setStatus("Disconnected, but local vault cleanup could not be confirmed. Do not share this device; retry clearing app data from Android Settings.")
+                return@runPython
+            }
             apiId.text.clear()
             apiHash.text.clear()
             phone.text.clear()
