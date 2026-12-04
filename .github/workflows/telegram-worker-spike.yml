@@ -28,6 +28,12 @@ jobs:
       - name: Verify build Python
         run: python --version
 
+      - name: Build pure-Python pyaes wheel for Chaquopy
+        run: |
+          mkdir -p android-worker-spike/app/wheels
+          python -m pip wheel --no-deps --wheel-dir android-worker-spike/app/wheels pyaes==1.6.1
+          ls -l android-worker-spike/app/wheels
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
