@@ -3,6 +3,7 @@
 
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:label="PixelForge Worker Spike"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
