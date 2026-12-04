@@ -461,3 +461,37 @@ A separate `android-worker-spike/` project has been added on the feature branch.
 - [ ] Test real file transfer with a dedicated test account/channel only after authenticated MTProto connectivity passes.
 - [ ] Test foreground service, screen-off execution, and OEM battery behavior in later gated tests.
 - Gate: CI APK assembly and the initial on-device Telethon/storage smoke test are verified. The initial dependency/runtime smoke gate (Telethon import, client construction, private storage, HTTPS/TLS) is verified. Auth-flow scaffold and APK build are verified, but on-device Telegram authorization/MTProto and real transfers remain pending. No Telegram login, production Android implementation, or database migration before remaining gates pass.
+
+
+## 16. Approved resource-limit baseline
+
+The user approved this initial production-oriented baseline for the Telegram worker. Treat these values as frozen; change them only when a concrete device, security, Telegram-platform, or measured performance result requires it.
+
+| Limit | Approved baseline |
+|---|---:|
+| Maximum file size | 2 GiB |
+| Simultaneous transfers | 2 |
+| Local temporary-storage ceiling | 4 GiB |
+| Minimum free-disk reserve | 1 GiB |
+| Staging object retention | 24 hours |
+| Maximum attempts per job | 5 total |
+| Retry delays | 1, 5, 15, 30, 60 minutes + bounded jitter |
+| Job lease | 10 minutes |
+| Server Ready heartbeat | 60 seconds |
+| Device unavailable threshold | 5 minutes without heartbeat |
+| Active-job progress update | 30 seconds when progress changes |
+| Failed job metadata retention | 7 days |
+| Completed job metadata retention | 30 days |
+| Application streaming buffer | 1 MiB |
+| Connection establishment timeout | 30 seconds |
+| Maximum idle time between transfer progress events | 120 seconds |
+
+Enforcement requirements:
+- Apply the file-size, concurrency, job-attempt, lease, and staging rules server-side; repeat applicable checks in the Android worker.
+- Never buffer an entire file in memory. Stream through bounded buffers and app-private temporary files.
+- Refuse/pause work when the 4 GiB quota or 1 GiB free-space reserve would be violated.
+- Device heartbeat is separate from job lease renewal. Only the active worker with the current lease secret can renew that job's lease.
+- Staging cleanup must not delete objects belonging to active or retry-eligible jobs.
+- The 2 GiB app cap is not a guarantee that Telegram accepts every file up to that size; Telegram's current limits and the connected account's capabilities remain authoritative.
+- These are initial defaults, not a promise of 24×7 Android execution. If the phone is unavailable, jobs remain queued/retryable.
+
