@@ -1,12 +1,17 @@
-"""On-device Telethon authorization and MTProto connectivity spike.
+"""On-device Telethon authorization and bounded transfer test.
 
-Secrets are passed in from the Android Keystore-backed UI and are never logged.
-This module intentionally exposes no chat/dialog enumeration or file operations.
+The transfer test sends a small generated probe only to the account's Saved Messages,
+downloads that exact message, verifies SHA-256, and deletes the test message.
+No dialogs, chats, contacts, or message history are enumerated.
 """
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
+import os
+import tempfile
+from pathlib import Path
 from typing import Any
 
 from telethon import TelegramClient, errors
@@ -21,7 +26,7 @@ _API_HASH: str | None = None
 
 
 def _run(coro: Any) -> Any:
-    return _LOOP.run_until_complete(asyncio.wait_for(coro, timeout=30))
+    return _LOOP.run_until_complete(asyncio.wait_for(coro, timeout=120))
 
 
 def _result(**values: Any) -> str:
@@ -29,7 +34,6 @@ def _result(**values: Any) -> str:
 
 
 def connect(api_id: str, api_hash: str, session_string: str = "") -> str:
-    """Connect to Telegram using credentials supplied locally by the Android app."""
     global _CLIENT, _API_ID, _API_HASH
     try:
         parsed_id = int(api_id)
@@ -48,7 +52,7 @@ def connect(api_id: str, api_hash: str, session_string: str = "") -> str:
             loop=_LOOP,
             connection_retries=1,
             request_retries=1,
-            timeout=15,
+            timeout=20,
         )
         _run(_CLIENT.connect())
         authorized = bool(_run(_CLIENT.is_user_authorized()))
@@ -59,7 +63,6 @@ def connect(api_id: str, api_hash: str, session_string: str = "") -> str:
 
 
 def request_code(phone: str) -> str:
-    """Request Telegram's login code; never return or log the code/hash."""
     global _PHONE, _PHONE_CODE_HASH
     if _CLIENT is None or not _CLIENT.is_connected():
         return _result(ok=False, code="NOT_CONNECTED")
@@ -73,7 +76,6 @@ def request_code(phone: str) -> str:
 
 
 def verify_code(code: str) -> str:
-    """Verify a code entered locally; return session material only to the app bridge."""
     if _CLIENT is None or not _CLIENT.is_connected() or not _PHONE or not _PHONE_CODE_HASH:
         return _result(ok=False, code="LOGIN_NOT_INITIALIZED")
     try:
@@ -86,7 +88,6 @@ def verify_code(code: str) -> str:
 
 
 def verify_2fa(password: str) -> str:
-    """Verify account 2FA locally; do not log or persist the password."""
     if _CLIENT is None or not _CLIENT.is_connected():
         return _result(ok=False, code="NOT_CONNECTED")
     try:
@@ -97,7 +98,6 @@ def verify_2fa(password: str) -> str:
 
 
 def test_authorized_connection() -> str:
-    """Confirm authenticated MTProto access without listing chats or personal data."""
     if _CLIENT is None or not _CLIENT.is_connected():
         return _result(ok=False, code="NOT_CONNECTED")
     try:
@@ -109,8 +109,60 @@ def test_authorized_connection() -> str:
         return _result(ok=False, code=type(exc).__name__)
 
 
+async def _transfer_roundtrip(private_dir: str) -> dict[str, Any]:
+    if _CLIENT is None or not _CLIENT.is_connected() or not await _CLIENT.is_user_authorized():
+        return {"ok": False, "code": "NOT_AUTHORIZED"}
+
+    root = Path(private_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    # Fixed, small deterministic payload. It contains no personal data.
+    payload = (b"PIXELFORGE_TELEGRAM_TRANSFER_PROBE_v1\n" * 1024)[:32768]
+    source = root / "pixelforge-transfer-probe.bin"
+    downloaded = root / "pixelforge-transfer-probe.downloaded"
+    source.write_bytes(payload)
+    expected_hash = hashlib.sha256(payload).hexdigest()
+    sent_message = None
+    try:
+        sent_message = await _CLIENT.send_file(
+            "me", str(source),
+            caption="PixelForge transfer integrity test (temporary; auto-cleanup)",
+            force_document=True,
+        )
+        downloaded_path = await _CLIENT.download_media(sent_message, file=str(downloaded))
+        if not downloaded_path or not downloaded.exists():
+            return {"ok": False, "code": "DOWNLOAD_MISSING"}
+        actual_hash = hashlib.sha256(downloaded.read_bytes()).hexdigest()
+        same = actual_hash == expected_hash and downloaded.stat().st_size == len(payload)
+        return {
+            "ok": same,
+            "upload": "PASS",
+            "download": "PASS",
+            "integrity": "PASS" if same else "FAIL",
+            "bytes": len(payload),
+            "sha256": actual_hash,
+        }
+    finally:
+        if sent_message is not None:
+            try:
+                await _CLIENT.delete_messages("me", sent_message.id)
+            except Exception:
+                pass
+        for path in (source, downloaded):
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def test_file_transfer(private_dir: str) -> str:
+    """Upload/download a 32 KiB probe through Saved Messages and verify integrity."""
+    try:
+        return _result(**_run(_transfer_roundtrip(private_dir)))
+    except Exception as exc:
+        return _result(ok=False, code=type(exc).__name__)
+
+
 def disconnect() -> str:
-    """Disconnect the client; caller separately clears the encrypted saved session."""
     global _CLIENT, _PHONE, _PHONE_CODE_HASH
     try:
         if _CLIENT is not None:
