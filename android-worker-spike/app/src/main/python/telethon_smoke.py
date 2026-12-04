@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from urllib.request import urlopen
 
 
 def run(private_dir: str) -> str:
-    """Import Telethon, construct a client without login, and test private storage."""
+    """Smoke-test Telethon, private storage, and verified HTTPS/TLS connectivity."""
     import telethon
     from telethon import TelegramClient
     from telethon.sessions import StringSession
@@ -24,10 +25,23 @@ def run(private_dir: str) -> str:
     verified = probe.read_text(encoding="utf-8")
     probe.unlink()
 
+    storage_result = verified == "pixelforge-spike-ok"
+
+    # urllib performs HTTPS with normal certificate verification enabled.
+    # This checks HTTPS/TLS only, not Telegram MTProto connectivity.
+    try:
+        with urlopen("https://www.google.com/generate_204", timeout=12) as response:
+            tls_result = response.status == 204
+            tls_detail = f"HTTP {response.status}"
+    except Exception as error:
+        tls_result = False
+        tls_detail = f"{type(error).__name__}: {error}"
+
     return (
-        "PASS: Telethon import + client construction + app-private file I/O\n"
+        "Telethon import + client construction: PASS\n"
         f"Telethon version: {telethon.__version__}\n"
         f"Python: {os.sys.version.split()[0]}\n"
-        f"Storage probe: {'PASS' if verified == 'pixelforge-spike-ok' else 'FAIL'}\n"
-        "Network/TLS and real Telegram transfer tests are NOT included in this smoke test."
+        f"Storage probe: {'PASS' if storage_result else 'FAIL'}\n"
+        f"HTTPS/TLS certificate verification: {'PASS' if tls_result else 'FAIL'} ({tls_detail})\n"
+        "Telegram login, MTProto connection, and real file transfers are NOT included."
     )
