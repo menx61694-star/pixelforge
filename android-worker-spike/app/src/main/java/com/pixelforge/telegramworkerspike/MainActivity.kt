@@ -99,17 +99,22 @@ class MainActivity : Activity() {
     }
 
     private fun restoreSavedConnection() {
-        val savedId = vault.get(KEY_API_ID) ?: return
-        val savedHash = vault.get(KEY_API_HASH) ?: return
-        apiId.setText(savedId)
-        apiHash.setText(savedHash)
-        val savedSession = vault.get(KEY_SESSION).orEmpty()
-        setStatus("Reconnecting with encrypted on-device credentials…")
-        runPython("connect", savedId, savedHash, savedSession) { result ->
-            val json = JSONObject(result)
-            setStatus(if (json.optBoolean("ok")) {
-                "Connected: ${json.optBoolean("connected")}\nAuthorized: ${json.optBoolean("authorized")}\nNo chats or messages were accessed."
-            } else "Connection failed: ${json.optString("code")}")
+        try {
+            val savedId = vault.get(KEY_API_ID) ?: return
+            val savedHash = vault.get(KEY_API_HASH) ?: return
+            apiId.setText(savedId)
+            apiHash.setText(savedHash)
+            val savedSession = vault.get(KEY_SESSION).orEmpty()
+            setStatus("Reconnecting with encrypted on-device credentials…")
+            runPython("connect", savedId, savedHash, savedSession) { result ->
+                val json = JSONObject(result)
+                setStatus(if (json.optBoolean("ok")) {
+                    "Connected: ${json.optBoolean("connected")}\\nAuthorized: ${json.optBoolean("authorized")}\\nNo chats or messages were accessed."
+                } else "Connection failed: ${json.optString("code")}")
+            }
+        } catch (_: Exception) {
+            apiHash.text.clear()
+            setStatus("Saved Telegram credentials are unavailable or failed integrity checks. Clear the local vault and sign in again.")
         }
     }
 
