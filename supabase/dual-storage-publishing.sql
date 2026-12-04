@@ -34,23 +34,23 @@ grant all on public.pixel_forge_published_documents to service_role;
 drop policy if exists "PixelForge published documents owner read" on public.pixel_forge_published_documents;
 create policy "PixelForge published documents owner read"
 on public.pixel_forge_published_documents for select to authenticated
-using (owner_uid = (select auth.jwt() ->> 'sub') and public.pixel_forge_has_permission('vault.read'));
+using (owner_uid = (select auth.jwt() ->> 'sub') and private.pixel_forge_has_permission('vault.read'));
 
 drop policy if exists "PixelForge published documents owner insert" on public.pixel_forge_published_documents;
 create policy "PixelForge published documents owner insert"
 on public.pixel_forge_published_documents for insert to authenticated
-with check (owner_uid = (select auth.jwt() ->> 'sub') and public.pixel_forge_has_permission('vault.publish'));
+with check (owner_uid = (select auth.jwt() ->> 'sub') and private.pixel_forge_has_permission('vault.publish'));
 
 drop policy if exists "PixelForge published documents owner update" on public.pixel_forge_published_documents;
 create policy "PixelForge published documents owner update"
 on public.pixel_forge_published_documents for update to authenticated
-using (owner_uid = (select auth.jwt() ->> 'sub') and public.pixel_forge_has_permission('vault.publish'))
-with check (owner_uid = (select auth.jwt() ->> 'sub') and public.pixel_forge_has_permission('vault.publish'));
+using (owner_uid = (select auth.jwt() ->> 'sub') and private.pixel_forge_has_permission('vault.publish'))
+with check (owner_uid = (select auth.jwt() ->> 'sub') and private.pixel_forge_has_permission('vault.publish'));
 
 drop policy if exists "PixelForge published documents owner delete" on public.pixel_forge_published_documents;
 create policy "PixelForge published documents owner delete"
 on public.pixel_forge_published_documents for delete to authenticated
-using (owner_uid = (select auth.jwt() ->> 'sub') and public.pixel_forge_has_permission('vault.publish'));
+using (owner_uid = (select auth.jwt() ->> 'sub') and private.pixel_forge_has_permission('vault.publish'));
 
 comment on table public.pixel_forge_published_documents is
   'Published document index. Google Drive rows reference the original Drive file; Supabase rows reference public-documents objects.';
