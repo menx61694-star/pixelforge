@@ -28,6 +28,9 @@ jobs:
       - name: Verify build Python
         run: python --version
 
+      - name: Compile Telethon auth module
+        run: python -m py_compile android-worker-spike/app/src/main/python/telethon_auth.py android-worker-spike/app/src/main/python/telethon_smoke.py
+
       - name: Build pure-Python pyaes wheel for Chaquopy
         run: |
           mkdir -p android-worker-spike/app/wheels
