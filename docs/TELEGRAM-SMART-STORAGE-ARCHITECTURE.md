@@ -420,3 +420,35 @@ The choice is architectural, not yet proven for Telethon. Before adopting it in 
 - [ ] Verify Telethon import, client construction, TLS and app-private file I/O on arm64-v8a.
 - [ ] Verify APK on Android 12 and a newer Android version.
 - Gate: dependency compatibility remains **unverified** until the isolated sample builds and runs on an Android device/emulator. Do not start Telegram login, production Android implementation, or database migration before this gate passes.
+
+
+## 15. Isolated Android spike scaffold
+
+A separate `android-worker-spike/` project has been added on the feature branch. It does not modify the website/Admin/Google Drive code or the production app because no Android app module existed in the repository.
+
+### Contents
+
+- Gradle Kotlin DSL sample project.
+- Chaquopy 17.2.0, Python 3.13, Android Gradle Plugin 8.13.2, Kotlin 2.2.20.
+- Initial ABI filters: `arm64-v8a` and `x86_64` (emulator); no 32-bit ABI with Python 3.13.
+- Telethon 1.46.0 package requirement.
+- Minimal Kotlin Activity starts Python and displays the smoke-test result.
+- Python smoke test imports Telethon, constructs a TelegramClient with an empty StringSession and dummy API values (no login/network), and verifies app-private file write/read/delete.
+- GitHub Actions workflow builds the debug APK and uploads it as a 7-day artifact.
+
+### Explicit limitations
+
+- CI APK assembly does not execute Python code on an Android device/emulator.
+- The smoke test deliberately does not connect to Telegram, authenticate, transfer files, or test TLS/network.
+- Foreground service, notification, screen-off, OEM battery behavior, and device-switch tests remain out of scope.
+- No secrets or Telegram credentials are included.
+
+### CI status at documentation update
+
+- [x] Isolated spike scaffold committed.
+- [x] Key Gradle, Python smoke-test, and workflow files re-fetched from the feature branch.
+- [x] GitHub Actions run created for commit `65c9f1b76d91441d7f49f50abaad0e8e5edfc3ca`.
+- [ ] Wait for the Android APK build workflow to finish and inspect logs.
+- [ ] Install APK on Android 12+ arm64 device and confirm on-device PASS.
+- [ ] Test TLS/network separately.
+- Gate: the dependency spike is not accepted until the workflow build and on-device smoke test both pass.
