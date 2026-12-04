@@ -1,0 +1,158 @@
+# PixelForge Telegram Android Worker — Secure Queue Protocol (Proposal)
+
+Status: design proposal only; not implemented
+Branch: `feat/telegram-smart-storage`
+
+## 1. Scope and invariants
+
+This protocol connects the Android companion worker to PixelForge without a paid always-on host. The phone makes outbound HTTPS requests to Supabase. The phone is the only runtime that holds the Telegram API credentials and Telethon session.
+
+Invariants:
+- Never ship the Supabase service-role key in the APK, browser, or repository.
+- Never send Telegram API hash, OTP, 2FA password, or StringSession to Supabase, the browser, logs, or ChatGPT.
+- Store the worker device credential and Telegram session only in Android Keystore-backed encrypted app-private storage.
+- A worker can claim only Telegram jobs assigned to its owner/account and configured channel allowlist.
+- Job state changes must be server-authoritative and lease-protected.
+- Existing Supabase and Google Drive paths, permissions, UI, and data remain unchanged.
+- No production table, RPC, bucket, or policy is created by this proposal.
+
+## 2. Device enrollment
+
+1. An already-authenticated PixelForge admin opens the separate Telegram Storage page and requests device pairing.
+2. The Edge Function verifies the Firebase ID token, active PixelForge user, and a dedicated Telegram worker-management permission.
+3. The server creates a cryptographically random, single-use pairing challenge with a short expiry (proposed: 5 minutes). Only a hash of the challenge is stored.
+4. The admin scans a QR code or enters the short-lived pairing code in the Android app. The challenge is not written to logs or analytics.
+5. The Android app exchanges the challenge over HTTPS. The server atomically consumes it and issues a device-specific high-entropy worker token.
+6. The server stores only a cryptographic hash of the worker token, its owner, device ID, scopes, creation/last-seen timestamps, and revocation state.
+7. The Android app stores the raw token encrypted using Android Keystore AES-GCM. It is never shown again.
+8. Admin can revoke one device without changing the Telegram session or other devices.
+
+Pairing tokens and worker tokens are separate from Firebase user tokens and Telegram credentials. Worker tokens are revocable and scoped to queue/heartbeat/transfer operations only.
+
+## 3. Worker authentication
+
+- Every worker request uses TLS and an Authorization bearer token issued during pairing.
+- The Edge Function hashes the presented token and looks up an active, non-revoked device record using server-side privileges.
+- The server checks device ownership, allowed operations, and account/channel assignment on every request.
+- The APK never connects using the Supabase service-role key and receives no database-wide credentials.
+- Rate-limit invalid token attempts and return generic authentication errors.
+- Token rotation: pair a replacement token, confirm it is active, then revoke the old token. Revocation must take effect on the next request.
+- Heartbeat and job claims include a stable device ID and app version; do not use a hardware identifier or collect unnecessary device fingerprinting.
+
+## 4. Queue and lease state machine
+
+Proposed states:
+- `queued`: waiting for an eligible online worker.
+- `leased`: atomically claimed by one worker until `lease_expires_at`.
+- `running`: worker has acknowledged start and is reporting progress.
+- `succeeded`: verified byte count and SHA-256 match the expected result.
+- `retry_wait`: transient failure; eligible after `next_attempt_at`.
+- `failed`: permanent failure or retry budget exhausted.
+- `cancelled`: cancellation accepted before irreversible completion.
+
+Transitions:
+- `queued/retry_wait -> leased`: one atomic server-side claim operation.
+- `leased -> running`: worker acknowledges using the lease secret.
+- `leased/running -> succeeded`: only with valid lease, expected size/hash checks, and final result.
+- `leased/running -> retry_wait`: transient error or expired lease; increment attempt count according to policy.
+- `queued/leased/running/retry_wait -> cancelled`: authorized admin cancellation; worker checks cancellation between chunks and before final commit.
+- A lease expires if heartbeat stops. Expired jobs return to retry eligibility; they must never remain falsely marked as running.
+
+Atomic claim must use a database transaction/row lock (for example `FOR UPDATE SKIP LOCKED`) inside a narrowly scoped RPC. Do not implement claim as separate client-side SELECT then UPDATE operations.
+
+Each claim returns a random lease secret once. Store only its hash in the database. Every acknowledge, heartbeat, progress, completion, or failure mutation must prove the current lease secret and matching device/job IDs. A stale worker cannot complete or overwrite a job after a new worker has claimed it.
+
+Initial conservative values for review, not production defaults:
+- Heartbeat while Server Ready: every 60 seconds.
+- Job lease: 5 minutes, extended only by valid heartbeats/progress.
+- One active Telegram transfer per Telegram account/session.
+- Bounded retry count with exponential backoff and jitter.
+- Maximum transfer size and retention period must be explicitly approved before schema implementation.
+
+## 5. Upload data path
+
+1. Admin selects a file in the dedicated Telegram Storage page.
+2. Edge Function authenticates the admin and checks Telegram-specific upload permission.
+3. Browser uploads the file to a private, temporary Supabase staging object using a short-lived signed upload capability; it cannot choose an arbitrary storage path.
+4. Edge Function creates an idempotent Telegram upload job referencing the staging object and expected byte size/hash.
+5. Android worker claims the job, receives a short-lived signed download URL for that exact staging object, and streams it to a bounded local temporary file.
+6. Worker verifies expected size/hash, uploads the file to the configured private Telegram storage channel, then reports Telegram message reference, actual size, and SHA-256 using the current lease.
+7. Server validates the result and marks the job/document successful. Staging object is deleted only after success and retention rules permit.
+8. On failure, staging data remains only for the approved retry window; cleanup is server-controlled.
+
+## 6. Download data path
+
+1. Browser requests a published Telegram document through the PixelForge Edge gateway using document UUID.
+2. Gateway confirms published state and Telegram provider reference; it does not expose private channel/message IDs to the browser.
+3. Gateway creates a download job for the online worker, or returns a clear unavailable/pending response while the device is offline.
+4. Worker claims the job, downloads the exact Telegram message to bounded app-private temporary storage, and verifies size/hash.
+5. Worker uploads the result to a private Supabase staging object using a short-lived, object-scoped signed upload capability.
+6. Gateway streams the staging object to the browser after verifying the job/document authorization. Staging data is removed under an explicit cleanup policy.
+7. The separate “Open in Telegram” mode may expose a Telegram message link only where channel membership and privacy behavior are understood; it is not a public-download fallback.
+
+Range requests must not be advertised until chunked Telegram download, staging, and gateway streaming have been tested end-to-end.
+
+## 7. Suggested server-side records (not migration SQL)
+
+### Worker devices
+- `id` UUID, `owner_uid`, `label`, `token_hash`, `scopes`, `status`, `app_version`
+- `created_at`, `last_seen_at`, `revoked_at`
+- No raw token, Telegram session, API hash, OTP, or 2FA password.
+
+### Storage jobs
+- `id` UUID, `provider`, `operation`, `document_id`, `owner_uid`, `device_id`
+- `status`, `attempt_count`, `max_attempts`, `next_attempt_at`
+- `lease_token_hash`, `lease_expires_at`, `heartbeat_at`, `progress_bytes`
+- `expected_size`, `actual_size`, `expected_sha256`, `actual_sha256`
+- `staging_object_path`, `telegram_message_reference`
+- `error_code`, sanitized `error_message`, timestamps
+- No secrets or raw Telegram session material.
+
+### Pairing challenges
+- `id`, `owner_uid`, `challenge_hash`, `expires_at`, `consumed_at`, `created_at`
+- Challenge value is returned once and never stored in plaintext.
+
+RLS should deny browser access to worker credentials, pairing challenges, and job lease internals. All mutations should pass through authenticated Edge Functions and narrowly scoped server-side RPCs.
+
+## 8. Offline behavior and Android supervisor
+
+- Server Off: no polling; jobs remain queued.
+- Server Ready: visible foreground service maintains a lightweight authenticated heartbeat/queue poll.
+- Worker Busy: one bounded Telethon operation runs with progress reporting.
+- Restricted/offline: heartbeat expires; admin shows device unavailable; jobs remain queued or become retry-eligible after lease expiry.
+- Force-stop, phone power-off, network loss, or OEM process termination cannot be remotely bypassed. Do not promise instant wake-up or 24×7 availability.
+- Poll interval, foreground-service type/permissions, Android 12+ background restrictions, notification permission, Doze, reboot recovery, and OEM battery behavior require device testing before production.
+
+## 9. Required tests before implementation can be approved
+
+- Pairing challenge is single-use, expires, and cannot be replayed.
+- Worker token is stored hashed server-side, encrypted on-device, revocable, scoped, and never logged.
+- Invalid/revoked token cannot heartbeat, claim, fetch signed URLs, or mutate jobs.
+- Two devices racing for one job result in exactly one lease.
+- Stale/expired lease cannot complete or overwrite a job.
+- Device disappearance causes lease expiry and safe retry without duplicate published documents.
+- Upload/download size and SHA-256 mismatch never marks a job successful.
+- Signed staging capability is object-scoped, short-lived, and unusable for arbitrary paths.
+- Cancellation, retry backoff, maximum attempts, and cleanup behavior are tested.
+- Existing Google Drive and Supabase provider regression tests pass unchanged.
+
+## 10. Decisions still required
+
+Before writing migration SQL or implementing the worker API:
+- Confirm the exact Android device model, Android version/API level, RAM, and available storage for the first supervisor test.
+- Agree initial maximum file size, local temporary-storage ceiling, staging retention, and retry window.
+- Review the proposed pairing and lease protocol.
+- Confirm the private Telegram channel setup and whether the channel is owned/administered by the connected Telegram account.
+- Decide whether the first milestone is upload-only, download-only, or both; the final product goal remains both.
+- Confirm the app can remain in user-started Server Ready mode during expected usage; no silent always-on guarantee is possible.
+
+## 11. Current verification status
+
+- [x] User-provided Android screenshot: Telegram authorization and authenticated MTProto connection passed.
+- [x] User-provided Android screenshot: 32 KiB Saved Messages upload/download, SHA-256 integrity, and temporary test-message cleanup passed.
+- [ ] Protocol proposal reviewed/approved.
+- [ ] Pairing, worker token, atomic claim, lease, heartbeat, and staging RPCs implemented and tested.
+- [ ] Android foreground supervisor implemented and tested.
+- [ ] Cross-device Android 12+ matrix and screen-off/reboot/OEM behavior tested.
+- [ ] Production database migration reviewed, approved, and applied.
+- [ ] PixelForge Admin/Library integration and Google Drive regression suite passed.
