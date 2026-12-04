@@ -118,12 +118,12 @@ test("permission mutations accept only the known permission allowlist", () => {
 });
 
 test("permission helper is kept outside the exposed public API schema", () => {
-  assert.match(rolesSql, /create schema if not exists private/i);
-  assert.match(rolesSql, /create or replace function private\\.pixel_forge_has_permission/i);
-  assert.match(rolesSql, /grant usage on schema private to anon, authenticated, service_role/i);
-  assert.match(rolesSql, /grant execute on function private\\.pixel_forge_has_permission\\(text\\) to anon, authenticated, service_role/i);
-  assert.doesNotMatch(rolesSql, /create or replace function public\\.pixel_forge_has_permission/i);
-  assert.match(dualStorageSql, /private\\.pixel_forge_has_permission\\('vault\\.read'\\)/);
-  assert.match(permissionHardeningSql, /alter function public\\.pixel_forge_has_permission\\(text\\) set schema private/i);
-  assert.match(permissionHardeningSql, /revoke all on function private\\.pixel_forge_has_permission\\(text\\) from public, anon, authenticated/i);
+  assert.ok(rolesSql.includes("create schema if not exists private;"));
+  assert.ok(rolesSql.includes("create or replace function private.pixel_forge_has_permission("));
+  assert.ok(rolesSql.includes("grant usage on schema private to anon, authenticated, service_role;"));
+  assert.ok(rolesSql.includes("grant execute on function private.pixel_forge_has_permission(text) to anon, authenticated, service_role;"));
+  assert.ok(!rolesSql.includes("create or replace function public.pixel_forge_has_permission("));
+  assert.ok(dualStorageSql.includes("private.pixel_forge_has_permission('vault.read')"));
+  assert.ok(permissionHardeningSql.includes("alter function public.pixel_forge_has_permission(text) set schema private"));
+  assert.ok(permissionHardeningSql.includes("revoke all on function private.pixel_forge_has_permission(text) from public, anon, authenticated"));
 });
