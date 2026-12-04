@@ -450,7 +450,8 @@ A separate `android-worker-spike/` project has been added on the feature branch.
 - [x] Latest GitHub Actions run for commit `3230b0ace27d74f87b79d0481e5a8731724f3c0d` completed with conclusion `success` (run #5, run ID `47349473615`).
 - [x] Job steps verified: Python 3.13 setup, local pyaes wheel build, Gradle setup, `assembleDebug`, and APK artifact upload all completed successfully.
 - [x] Debug APK artifact `pixelforge-telegram-worker-spike-debug` exists (21,862,476 bytes; SHA-256 `893ef6c108d0a3ad8329cab359092567fe418d07b1e1806538f036cd3c832e9c`; expires 2026-12-11).
-- [ ] Install APK on an Android 12+ arm64 device and confirm on-device Python/Telethon smoke test.
-- [ ] Test TLS/network separately on-device.
-- [ ] Test Telegram login-free client behavior, file transfer, foreground service, screen-off execution, and OEM battery behavior in later gated tests.
-- Gate: CI APK assembly is verified, but the dependency spike is not accepted until on-device smoke tests pass. No Telegram login, production Android implementation, or database migration before remaining gates pass.
+- [x] Installed APK and received user-provided on-device result: Telethon import, TelegramClient construction, and app-private file I/O PASS; Telethon 1.46.0 / Python 3.13.16.
+- [ ] Test HTTPS/TLS certificate verification separately on-device. A non-authenticated HTTPS probe to `https://www.google.com/generate_204` has been added in commit `4098ed214f790c56d6040fa0376cbc57b1db37d6`; a fresh APK build and phone result are still pending.
+- [ ] Test Telegram MTProto connectivity and real file transfer with a dedicated test account/channel only after TLS probe passes and credentials are provisioned securely outside chat.
+- [ ] Test foreground service, screen-off execution, and OEM battery behavior in later gated tests.
+- Gate: CI APK assembly and the initial on-device Telethon/storage smoke test are verified. The dependency spike is not accepted until HTTPS/TLS and later Telegram runtime tests pass. No Telegram login, production Android implementation, or database migration before remaining gates pass.
