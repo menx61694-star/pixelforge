@@ -62,12 +62,22 @@ Atomic claim must use a database transaction/row lock (for example `FOR UPDATE S
 
 Each claim returns a random lease secret once. Store only its hash in the database. Every acknowledge, heartbeat, progress, completion, or failure mutation must prove the current lease secret and matching device/job IDs. A stale worker cannot complete or overwrite a job after a new worker has claimed it.
 
-Initial conservative values for review, not production defaults:
-- Heartbeat while Server Ready: every 60 seconds.
-- Job lease: 5 minutes, extended only by valid heartbeats/progress.
-- One active Telegram transfer per Telegram account/session.
-- Bounded retry count with exponential backoff and jitter.
-- Maximum transfer size and retention period must be explicitly approved before schema implementation.
+Approved initial production baseline (user-approved; freeze unless verification demonstrates a concrete need to change):
+- Maximum file size: 2 GiB per file.
+- Maximum simultaneous Telegram transfers: 2 per enrolled device/account.
+- Local temporary-storage ceiling: 4 GiB; refuse a new transfer if it would exceed the quota or violate the low-disk reserve.
+- Low-disk reserve: keep at least 1 GiB free on the device; pause/refuse work rather than filling user storage.
+- Staging object retention: 24 hours; cleanup is server-controlled and must preserve active/retry-eligible jobs.
+- Maximum attempts: 5 total attempts per job, with retry delays of 1, 5, 15, 30, and 60 minutes plus bounded jitter.
+- Job lease: 10 minutes; renew only for the active matching job when a valid lease secret is presented.
+- Server Ready device heartbeat: every 60 seconds; device is shown unavailable after 5 minutes without a valid heartbeat.
+- Active-job progress update: every 30 seconds when progress changes; progress does not replace lease-secret validation.
+- At most 2 transfers may run concurrently; enforce the limit server-side and again in the Android worker.
+- Failed job metadata retention: 7 days; completed job metadata retention: 30 days.
+- Transfer buffer: 1 MiB application-level streaming buffer; do not buffer entire files in memory.
+- Network timeouts: 30 seconds to establish a connection and 120 seconds maximum idle time between transfer progress events. Long transfers remain bounded by renewable job leases, not a single fixed wall-clock timeout.
+- If disk space, quota, or expected size limits are exceeded, stop safely, preserve the job's retry/error state, and never mark it successful.
+- Telegram/MTProto service limits and the connected account's actual upload/download limits remain authoritative; the 2 GiB application cap is not a claim that Telegram guarantees every file of that size.
 
 ## 5. Upload data path
 
@@ -140,17 +150,19 @@ RLS should deny browser access to worker credentials, pairing challenges, and jo
 
 Before writing migration SQL or implementing the worker API:
 - Confirm the exact Android device model, Android version/API level, RAM, and available storage for the first supervisor test.
-- Agree initial maximum file size, local temporary-storage ceiling, staging retention, and retry window.
-- Review the proposed pairing and lease protocol.
-- Confirm the private Telegram channel setup and whether the channel is owned/administered by the connected Telegram account.
-- Decide whether the first milestone is upload-only, download-only, or both; the final product goal remains both.
+- Confirm the private Telegram storage channel is owned/administered by the connected Telegram account.
+- Confirm the first release includes both upload and website download; the intended final product goal is both.
 - Confirm the app can remain in user-started Server Ready mode during expected usage; no silent always-on guarantee is possible.
+
+The protocol and resource-limit baseline have been approved. Do not reopen those decisions without concrete test evidence or a security/platform requirement.
 
 ## 11. Current verification status
 
 - [x] User-provided Android screenshot: Telegram authorization and authenticated MTProto connection passed.
 - [x] User-provided Android screenshot: 32 KiB Saved Messages upload/download, SHA-256 integrity, and temporary test-message cleanup passed.
-- [x] Internal technical review completed; user approval still pending.
+- [x] Internal technical review completed.
+- [x] User approved the refined protocol.
+- [x] User approved and froze the initial resource-limit baseline in Section 4.
 - [ ] Pairing, worker token, atomic claim, lease, heartbeat, and staging RPCs implemented and tested.
 - [ ] Android foreground supervisor implemented and tested.
 - [ ] Cross-device Android 12+ matrix and screen-off/reboot/OEM behavior tested.
@@ -179,11 +191,10 @@ Official platform constraints checked during this review:
 
 ## 13. Approval gates still open
 
-No production migration or worker API implementation may begin until the user confirms:
-- The protocol design, including the refinements in Section 12.
-- Initial maximum file size, temporary-storage ceiling, staging retention, and retry window.
+Protocol design and the initial resource-limit baseline are approved. No production migration or worker API implementation may begin until these remaining facts/gates are confirmed:
 - The private Telegram storage channel is owned/administered by the connected account.
-- The first release includes both upload and website download (or explicitly selects a smaller first milestone).
-- The first Android test device model and Android version/API level.
+- The first release includes both upload and website download.
+- The first Android test device model, Android version/API level, RAM, and available storage are recorded.
+- The Android foreground supervisor and queue/lease behavior pass their implementation and device tests.
 
-The exact device model/version was not supplied in the repository evidence at review time. The existing minimum target remains Android 12/API 31; device-specific behavior is still unverified.
+The supported minimum remains Android 12/API 31. Broad Android 12+ compatibility is not verified merely by the minimum target; representative device/OEM testing remains mandatory.
