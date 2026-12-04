@@ -36,6 +36,9 @@ jobs:
       - name: Compile Telethon modules
         run: python -m py_compile android-worker-spike/app/src/main/python/telethon_auth.py android-worker-spike/app/src/main/python/telethon_smoke.py
 
+      - name: Run Telethon authentication lifecycle unit tests
+        run: python -m unittest discover -s android-worker-spike/tests -v
+
       - name: Build pure-Python pyaes wheel for Chaquopy
         run: |
           mkdir -p android-worker-spike/app/wheels
