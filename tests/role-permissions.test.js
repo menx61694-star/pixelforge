@@ -7,6 +7,8 @@ const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 const rolesSql = read("supabase/phase-2-users-roles.sql");
+const dualStorageSql = read("supabase/dual-storage-publishing.sql");
+const permissionHardeningSql = read("supabase/security-hardening-permission-function.sql");
 const userManagement = read("supabase/functions/user-management/index.ts");
 const driveFunction = read("supabase/functions/google-drive-files/index.ts");
 const analyticsFunction = read("supabase/functions/analytics/index.ts");
@@ -113,4 +115,15 @@ test("permission mutations accept only the known permission allowlist", () => {
   assert.ok(userManagement.includes('"mock_tests.manage"'));
   assert.match(userManagement, /permission === "mock_tests\.manage"[\s\S]*?reserved for Admin accounts/);
   assert.ok(userManagement.includes('"vault.publish"'));
+});
+
+test("permission helper is kept outside the exposed public API schema", () => {
+  assert.match(rolesSql, /create schema if not exists private/i);
+  assert.match(rolesSql, /create or replace function private\\.pixel_forge_has_permission/i);
+  assert.match(rolesSql, /grant usage on schema private to anon, authenticated, service_role/i);
+  assert.match(rolesSql, /grant execute on function private\\.pixel_forge_has_permission\\(text\\) to anon, authenticated, service_role/i);
+  assert.doesNotMatch(rolesSql, /create or replace function public\\.pixel_forge_has_permission/i);
+  assert.match(dualStorageSql, /private\\.pixel_forge_has_permission\\('vault\\.read'\\)/);
+  assert.match(permissionHardeningSql, /alter function public\\.pixel_forge_has_permission\\(text\\) set schema private/i);
+  assert.match(permissionHardeningSql, /revoke all on function private\\.pixel_forge_has_permission\\(text\\) from public, anon, authenticated/i);
 });
