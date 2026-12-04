@@ -75,13 +75,23 @@ def request_code(phone: str) -> str:
         return _result(ok=False, code=type(exc).__name__)
 
 
+def _clear_login_challenge() -> None:
+    """Release one-time login material as soon as Telegram no longer needs it."""
+    global _PHONE, _PHONE_CODE_HASH
+    _PHONE = None
+    _PHONE_CODE_HASH = None
+
+
 def verify_code(code: str) -> str:
     if _CLIENT is None or not _CLIENT.is_connected() or not _PHONE or not _PHONE_CODE_HASH:
         return _result(ok=False, code="LOGIN_NOT_INITIALIZED")
     try:
         _run(_CLIENT.sign_in(phone=_PHONE, code=code, phone_code_hash=_PHONE_CODE_HASH))
-        return _result(ok=True, authorized=True, session=_CLIENT.session.save())
+        session = _CLIENT.session.save()
+        _clear_login_challenge()
+        return _result(ok=True, authorized=True, session=session)
     except errors.SessionPasswordNeededError:
+        _clear_login_challenge()
         return _result(ok=True, requires_2fa=True)
     except Exception as exc:
         return _result(ok=False, code=type(exc).__name__)
@@ -92,7 +102,9 @@ def verify_2fa(password: str) -> str:
         return _result(ok=False, code="NOT_CONNECTED")
     try:
         _run(_CLIENT.sign_in(password=password))
-        return _result(ok=True, authorized=True, session=_CLIENT.session.save())
+        session = _CLIENT.session.save()
+        _clear_login_challenge()
+        return _result(ok=True, authorized=True, session=session)
     except Exception as exc:
         return _result(ok=False, code=type(exc).__name__)
 
@@ -163,13 +175,16 @@ def test_file_transfer(private_dir: str) -> str:
 
 
 def disconnect() -> str:
-    global _CLIENT, _PHONE, _PHONE_CODE_HASH
+    global _CLIENT, _API_ID, _API_HASH
+    client = _CLIENT
+    _CLIENT = None
+    _clear_login_challenge()
+    _API_ID = None
+    _API_HASH = None
     try:
-        if _CLIENT is not None:
-            _run(_CLIENT.disconnect())
-        _CLIENT = None
-        _PHONE = None
-        _PHONE_CODE_HASH = None
+        if client is not None:
+            _run(client.disconnect())
         return _result(ok=True)
     except Exception as exc:
+        # Drop module references even when the transport shutdown reports an error.
         return _result(ok=False, code=type(exc).__name__)
