@@ -186,6 +186,21 @@ Only expose this option when a valid Telegram message link can be generated and 
 - Implement secure Android Keystore storage, backup exclusions, device enrollment scaffolding, structured redacted logs, and bounded worker invocation.
 - Add unit/contract tests for lifecycle state transitions and fail-closed behavior. Do not add production queue credentials or service-role keys to the APK.
 
+**Mandatory Phase 1 security gate (must pass before Phase 2 is marked complete):**
+- [ ] Android Keystore AES-GCM vault audit: non-exportable key, authenticated encryption, key/value binding, corruption/key-invalidation behavior, atomic persistence, and legacy-session migration.
+- [ ] Secret lifecycle audit: OTP/2FA/API Hash/session are not logged, backed up, exposed in UI snapshots, or retained longer than required; clear one-time credentials after use.
+- [ ] Device-specific worker-token design and lifecycle review: scoped, hashed server-side, encrypted on-device, revocable, rotation-safe, and never transferable by backup.
+- [ ] Android manifest/foreground-service permission audit for each supported API level; no unnecessary exported components or permissions.
+- [ ] Private file handling audit: app-private paths, canonical path validation, bounded streaming/temp storage, cleanup on failure, and no arbitrary path access.
+- [ ] Network audit: HTTPS only, platform certificate validation, cleartext disabled, no permissive trust manager or certificate bypass.
+- [ ] Dependency and APK security scan; review dependency provenance and build/signing configuration.
+- [ ] Negative authorization tests: missing/invalid/revoked token, wrong device, wrong owner, wrong job/lease, replay, and unauthorized file access must fail closed.
+- [ ] Secret-leak scan of repository, APK contents, CI logs, runtime logs, crash messages, and artifacts.
+- [ ] Google Drive and Supabase regression tests pass unchanged.
+- [ ] Independent security review; no unresolved Critical/High findings before production approval.
+
+Threat scenarios to explicitly test: stolen/reused worker token, private-file access without publication/authorization, replayed job mutations, session extraction from backup/local storage, privilege escalation, path traversal, expired/reused staging capability, stale-worker overwrite, sensitive log leakage, oversized-file/concurrency DoS, and low-disk exhaustion.
+
 ### Phase 2 — Telegram connection hardening
 - The first-device Telegram authorization and MTProto connectivity smoke test is already verified; do not repeat it as an uncompleted prerequisite.
 - Harden the in-app credential/session vault and document reconnect, revoke, clear-session, and replacement-device enrollment flows.
