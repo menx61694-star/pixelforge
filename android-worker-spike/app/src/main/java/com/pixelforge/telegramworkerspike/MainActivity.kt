@@ -2,35 +2,244 @@ package com.pixelforge.telegramworkerspike
 
 import android.app.Activity
 import android.os.Bundle
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
+import org.json.JSONObject
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
+    private val executor = Executors.newSingleThreadExecutor()
+    private lateinit var vault: SecretVault
+    private lateinit var status: TextView
+    private lateinit var apiId: EditText
+    private lateinit var apiHash: EditText
+    private lateinit var phone: EditText
+    private lateinit var loginCode: EditText
+    private lateinit var twoFactor: EditText
+    private lateinit var twoFactorLabel: TextView
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        vault = SecretVault(this)
+        buildScreen()
+        restoreSavedConnection()
+    }
 
-        val output = TextView(this).apply {
-            text = "Running Python / Telethon smoke test…"
-            textSize = 18f
-            setPadding(32, 48, 32, 32)
+    private fun buildScreen() {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(28, 32, 28, 32)
         }
-        setContentView(output)
-
-        Thread {
-            val result = runCatching {
-                if (!Python.isStarted()) {
-                    Python.start(AndroidPlatform(applicationContext))
-                }
-                Python.getInstance()
-                    .getModule("telethon_smoke")
-                    .callAttr("run", filesDir.absolutePath)
-                    .toString()
-            }.getOrElse { error ->
-                "FAILED: ${error.javaClass.simpleName}: ${error.message}"
+        fun field(hintText: String, secret: Boolean = false): EditText =
+            EditText(this).apply {
+                hint = hintText
+                textSize = 16f
+                if (secret) transformationMethod =
+                    android.text.method.PasswordTransformationMethod.getInstance()
+                content.addView(this, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             }
+        fun action(label: String, task: () -> Unit) {
+            content.addView(Button(this).apply {
+                text = label
+                setOnClickListener { task() }
+            }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
 
-            runOnUiThread { output.text = result }
-        }.start()
+        content.addView(TextView(this).apply {
+            text = "PixelForge Telegram MTProto Test"
+            textSize = 22f
+        })
+        content.addView(TextView(this).apply {
+            text = "Credentials and login stay on this device. Never share OTP, API Hash, or session."
+            textSize = 13f
+        })
+        apiId = field("Telegram API ID")
+        apiHash = field("Telegram API Hash", secret = true)
+        phone = field("Phone number with country code, e.g. +91…")
+        loginCode = field("Telegram login code")
+        twoFactorLabel = TextView(this).apply {
+            text = "Telegram 2-step verification password (only if requested)"
+            textSize = 13f
+            visibility = android.view.View.GONE
+        }
+        content.addView(twoFactorLabel)
+        twoFactor = field("2-step verification password", secret = true).apply {
+            visibility = android.view.View.GONE
+        }
+
+        action("1. Save credentials securely & connect") { connectAndSave() }
+        action("2. Send Telegram login code") { requestCode() }
+        action("3. Verify login code") { verifyCode() }
+        action("4. Verify 2-step password") { verifyTwoFactor() }
+        action("5. Test authenticated MTProto connection") { testMtproto() }
+        action("Disconnect & clear saved secrets") { disconnectAndClear() }
+
+        status = TextView(this).apply {
+            text = "Waiting. No Telegram connection has been made yet."
+            textSize = 15f
+            setPadding(0, 24, 0, 24)
+        }
+        content.addView(status)
+
+        val scroll = ScrollView(this).apply { addView(content) }
+        setContentView(scroll)
+    }
+
+    private fun restoreSavedConnection() {
+        val savedId = vault.get(KEY_API_ID) ?: return
+        val savedHash = vault.get(KEY_API_HASH) ?: return
+        apiId.setText(savedId)
+        apiHash.setText(savedHash)
+        val savedSession = vault.get(KEY_SESSION).orEmpty()
+        setStatus("Reconnecting with encrypted on-device credentials…")
+        runPython("connect", savedId, savedHash, savedSession) { result ->
+            val json = JSONObject(result)
+            setStatus(if (json.optBoolean("ok")) {
+                "Connected: ${json.optBoolean("connected")}\nAuthorized: ${json.optBoolean("authorized")}\nNo chats or messages were accessed."
+            } else "Connection failed: ${json.optString("code")}")
+        }
+    }
+
+    private fun connectAndSave() {
+        val id = apiId.text.toString().trim()
+        val hash = apiHash.text.toString().trim()
+        if (id.isBlank() || hash.length != 32) {
+            setStatus("Enter a valid API ID and 32-character API Hash.")
+            return
+        }
+        setStatus("Connecting to Telegram…")
+        runPython("connect", id, hash, vault.get(KEY_SESSION).orEmpty()) { result ->
+            val json = JSONObject(result)
+            if (json.optBoolean("ok")) {
+                vault.put(KEY_API_ID, id)
+                vault.put(KEY_API_HASH, hash)
+                setStatus("MTProto transport connected. Account authorized: ${json.optBoolean("authorized")}.\nNext: send login code if not authorized.")
+            } else setStatus("Connection failed: ${json.optString("code")}")
+        }
+    }
+
+    private fun requestCode() {
+        val number = phone.text.toString().trim()
+        if (number.isBlank()) {
+            setStatus("Enter your phone number with country code.")
+            return
+        }
+        setStatus("Requesting Telegram login code…")
+        runPython("request_code", number) { result ->
+            val json = JSONObject(result)
+            setStatus(if (json.optBoolean("ok")) {
+                "Code request accepted by Telegram. Check your Telegram app/SMS as directed by Telegram, then enter the code here."
+            } else "Code request failed: ${json.optString("code")}")
+        }
+    }
+
+    private fun verifyCode() {
+        val code = loginCode.text.toString().trim()
+        if (code.isBlank()) {
+            setStatus("Enter the login code inside this app.")
+            return
+        }
+        setStatus("Verifying login code…")
+        runPython("verify_code", code) { result -> handleAuthResult(result) }
+    }
+
+    private fun verifyTwoFactor() {
+        val password = twoFactor.text.toString()
+        if (password.isBlank()) {
+            setStatus("Enter the 2-step verification password inside this app.")
+            return
+        }
+        setStatus("Verifying 2-step password…")
+        runPython("verify_2fa", password) { result ->
+            twoFactor.text.clear()
+            handleAuthResult(result)
+        }
+    }
+
+    private fun handleAuthResult(result: String) {
+        val json = JSONObject(result)
+        when {
+            json.optBoolean("requires_2fa") -> {
+                twoFactorLabel.visibility = android.view.View.VISIBLE
+                twoFactor.visibility = android.view.View.VISIBLE
+                setStatus("Telegram requires 2-step verification. Enter the password in the field above.")
+            }
+            json.optBoolean("ok") && json.optBoolean("authorized") -> {
+                val session = json.optString("session")
+                if (session.isNotBlank()) vault.put(KEY_SESSION, session)
+                twoFactorLabel.visibility = android.view.View.GONE
+                twoFactor.visibility = android.view.View.GONE
+                loginCode.text.clear()
+                setStatus("Telegram account authorization PASS. Session encrypted and saved on this device.")
+            }
+            else -> setStatus("Authentication failed: ${json.optString("code")}")
+        }
+    }
+
+    private fun testMtproto() {
+        setStatus("Testing authenticated Telegram MTProto access…")
+        runPython("test_authorized_connection") { result ->
+            val json = JSONObject(result)
+            setStatus(if (json.optBoolean("ok") && json.optString("mtproto") == "PASS") {
+                "MTProto: PASS\nConnected and authorized. No chats or messages were enumerated."
+            } else "MTProto test failed: ${json.optString("code")}")
+        }
+    }
+
+    private fun disconnectAndClear() {
+        setStatus("Disconnecting and clearing encrypted credentials/session…")
+        runPython("disconnect") {
+            vault.clearAll()
+            apiId.text.clear()
+            apiHash.text.clear()
+            phone.text.clear()
+            loginCode.text.clear()
+            twoFactor.text.clear()
+            setStatus("Disconnected. Saved API credentials and session cleared from this app.")
+        }
+    }
+
+    private fun runPython(method: String, vararg args: String, callback: (String) -> Unit) {
+        setControlsEnabled(false)
+        executor.execute {
+            val result = runCatching {
+                if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
+                val module = Python.getInstance().getModule("telethon_auth")
+                module.callAttr(method, *args).toString()
+            }.getOrElse { error ->
+                JSONObject().put("ok", false)
+                    .put("code", error.javaClass.simpleName).toString()
+            }
+            runOnUiThread {
+                setControlsEnabled(true)
+                callback(result)
+            }
+        }
+    }
+
+    private fun setControlsEnabled(enabled: Boolean) {
+        // Inputs remain available; status text indicates the current operation.
+        status.alpha = if (enabled) 1f else 0.55f
+    }
+
+    private fun setStatus(message: String) {
+        status.text = message
+    }
+
+    override fun onDestroy() {
+        executor.shutdown()
+        super.onDestroy()
+    }
+
+    private companion object {
+        const val KEY_API_ID = "telegram_api_id"
+        const val KEY_API_HASH = "telegram_api_hash"
+        const val KEY_SESSION = "telegram_session"
     }
 }
