@@ -202,3 +202,39 @@ Protocol design and resource-limit baseline are user-approved; private-channel o
 - Google Drive and Supabase provider regression tests must pass unchanged before release.
 
 The supported minimum remains Android 12/API 31. Broad Android 12+ compatibility is not verified merely by the minimum target; representative device/OEM testing remains mandatory.
+
+
+## 14. Mandatory security assurance and release gate
+
+Security is a blocking engineering requirement, not a best-effort checklist. The design cannot promise that a system is impossible to breach; it must minimize attack surface, fail closed, test negative paths, and receive independent review. No production rollout is allowed with unresolved Critical or High severity findings.
+
+### Android client security verification
+
+- [ ] Android Keystore key is non-exportable and AES-GCM is used with a fresh randomized IV for every encryption.
+- [ ] Ciphertext is authenticated and bound to its logical key name; swapping encrypted values between fields must fail authentication.
+- [ ] Missing, invalidated, corrupted, or undecryptable keys/data fail closed. The app must not silently generate a replacement key while old ciphertext remains.
+- [ ] Existing encrypted session format is migrated safely; migration failure must not silently discard a valid session.
+- [ ] Telegram session, API Hash, worker token, OTP, and 2FA password are excluded from Android backup/device transfer and all logs.
+- [ ] OTP/2FA inputs are cleared after use; secret UI fields disable autofill and sensitive screen capture where supported.
+- [ ] Temporary files remain app-private, use generated names, enforce canonical-path containment, bounded size/streaming, and cleanup on every terminal path.
+- [ ] Cleartext traffic is disabled; HTTPS uses normal platform certificate validation with no trust-all code or certificate bypass.
+- [ ] Manifest permissions and exported components are minimized and reviewed for every supported Android API level.
+- [ ] APK and dependency scans are reviewed; signing secrets are restricted to CI secrets and never appear in artifacts/logs.
+
+### Server and protocol negative tests (required before production DB/RPC rollout)
+
+- [ ] Missing, malformed, expired, revoked, replayed, or wrong-device worker tokens cannot heartbeat, claim, read staging objects, or mutate jobs.
+- [ ] Owner/account/channel scope is checked server-side on every operation; the Android client cannot choose arbitrary Telegram chats or storage paths.
+- [ ] A stale lease, wrong lease secret, wrong device ID, or replayed idempotency key cannot overwrite another worker's result.
+- [ ] Unpublished/private files cannot be downloaded without an authorized gateway request.
+- [ ] Staging capabilities are short-lived, single-object, operation-scoped, size-bounded where supported, and rejected after expiry/reuse.
+- [ ] Path traversal, arbitrary local file access, oversized files, excessive concurrency, low-disk exhaustion, and retry storms fail safely.
+- [ ] Server independently verifies byte size and SHA-256 before a job/document is marked successful.
+- [ ] Logs, telemetry, crash reports, and error messages contain no OTP, API Hash, StringSession, worker token, signed URL, or sensitive file content.
+- [ ] Google Drive and existing Supabase upload/publish/list/download/delete paths pass unchanged regression tests.
+
+### Release decision
+
+Phase 1 security sign-off requires a completed Android vault/lifecycle audit, manifest and TLS review, dependency/APK scan, secret-leak scan, negative authorization tests, Google Drive regression pass, and independent review. Any unresolved Critical/High finding blocks production. Findings accepted as residual risk must be documented with rationale, owner, compensating controls, and explicit approval; a known exploit path must not be waived merely to ship.
+
+The current spike is not production-ready: the production device-token service, queue authorization, private staging capabilities, and server-side negative tests do not yet exist. Passing the Android spike build or the first-device MTProto transfer test does not satisfy this release gate.
