@@ -72,13 +72,13 @@ select ok(not has_function_privilege('authenticated', to_regprocedure('private.t
 
 select ok(
   (select count(*) = 12 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-   where n.nspname = 'private' and p.proname like 'telegram\\_%' escape '\\'
+   where n.nspname = 'private' and left(p.proname, 9) = 'telegram_'
      and p.prosecdef),
   'all Telegram RPCs are SECURITY DEFINER'
 );
 select ok(
   (select count(*) = 12 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-   where n.nspname = 'private' and p.proname like 'telegram\\_%' escape '\\'
+   where n.nspname = 'private' and left(p.proname, 9) = 'telegram_'
      and coalesce(p.proconfig, array[]::text[]) @> array['search_path=""']),
   'all Telegram RPCs pin an empty search_path'
 );
