@@ -4,7 +4,7 @@
 -- progress monotonicity, completion integrity, cancellation and revocation.
 
 begin;
-select plan(17);
+select plan(19);
 
 create temporary table telegram_test_ctx (
   owner_a text not null,
