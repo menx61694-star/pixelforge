@@ -523,3 +523,14 @@ Enforcement requirements:
 - [ ] The committed pgTAP test file itself has not yet been run through `supabase test db` on a local Supabase stack. The remote transactional assertion run is a separate validation and must not be described as a completed local pgTAP run.
 - [ ] Before applying any production migration, run the committed pgTAP file locally and review the full RLS/grant model and server-side RPC/Edge Function authorization design.
 - Gate: the transactional schema/RLS/privilege checks passed; local pgTAP execution, RPC/Edge Function implementation, worker pairing, and production migration remain pending. Google Drive tables, functions, and records were not changed by this validation.
+
+## 18. Backend RPC security contract (2026-12-05)
+
+- [x] Re-inspected the current Firebase identity and active-role authorization patterns in `google-drive-files` and `user-management`.
+- [x] Confirmed the deployed Edge Function inventory contains no Telegram worker gateway; no Telegram function was deployed or replaced.
+- [x] Added `docs/TELEGRAM-BACKEND-RPC-CONTRACT.md` defining separate Firebase-admin and worker-token operation surfaces, Telegram-only permission keys, RPC inventory, lease/claim invariants, staging constraints, and release gates.
+- [x] Confirmed this contract explicitly preserves Drive-specific code and permission keys and does not authorize production migration/deployment.
+- [ ] SQL RPC migration and pgTAP negative/race tests are not implemented.
+- [ ] Telegram Edge Function and its unit/security tests are not implemented.
+- [ ] Staging bucket/capability flow, Telegram published-document fields, and additive permission rows are not implemented.
+- Gate: security contract documented and committed; implementation and all runtime/database tests remain pending. No production database or deployed Edge Function was changed.
