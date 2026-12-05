@@ -32,6 +32,11 @@ jobs:
         run: |
           grep -q 'android:allowBackup="false"' android-worker-spike/app/src/main/AndroidManifest.xml
           grep -q 'android:usesCleartextTraffic="false"' android-worker-spike/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.FOREGROUND_SERVICE' android-worker-spike/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.FOREGROUND_SERVICE_DATA_SYNC' android-worker-spike/app/src/main/AndroidManifest.xml
+          grep -q 'android:foregroundServiceType="dataSync"' android-worker-spike/app/src/main/AndroidManifest.xml
+          grep -q 'android:exported="false"' android-worker-spike/app/src/main/AndroidManifest.xml
+          grep -q 'onTimeout(startId: Int, fgsType: Int)' android-worker-spike/app/src/main/java/com/pixelforge/telegramworkerspike/TelegramSupervisorService.kt
 
       - name: Compile Telethon modules
         run: python -m py_compile android-worker-spike/app/src/main/python/telethon_auth.py android-worker-spike/app/src/main/python/telethon_smoke.py
