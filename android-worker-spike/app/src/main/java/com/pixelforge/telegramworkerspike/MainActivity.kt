@@ -1,6 +1,10 @@
 package com.pixelforge.telegramworkerspike
 
 import android.app.Activity
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import android.view.ViewGroup
@@ -85,6 +89,8 @@ class MainActivity : Activity() {
         action("4. Verify 2-step password") { verifyTwoFactor() }
         action("5. Test authenticated MTProto connection") { testMtproto() }
         action("6. Upload + download 32 KiB test file (Saved Messages)") { testFileTransfer() }
+        action("Start Server Ready (foreground lifecycle test)") { requestPermissionAndStartSupervisor() }
+        action("Stop Server Ready supervisor") { stopSupervisor() }
         action("Disconnect & clear saved secrets") { disconnectAndClear() }
 
         status = TextView(this).apply {
@@ -245,6 +251,57 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun requestPermissionAndStartSupervisor() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQUEST_POST_NOTIFICATIONS
+            )
+            return
+        }
+        startSupervisor()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_POST_NOTIFICATIONS) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                startSupervisor()
+            } else {
+                setStatus("Notification permission denied. Server Ready was not started; enable notifications to run the visible foreground-service test.")
+            }
+        }
+    }
+
+    private fun startSupervisor() {
+        try {
+            val intent = Intent(this, TelegramSupervisorService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+            setStatus("Server Ready supervisor requested. It only tests foreground lifecycle; no Supabase polling or Telegram jobs run yet.")
+        } catch (error: Exception) {
+            setStatus("Could not start foreground supervisor: ${error.javaClass.simpleName}")
+        }
+    }
+
+    private fun stopSupervisor() {
+        val stopped = stopService(Intent(this, TelegramSupervisorService::class.java))
+        setStatus(if (stopped) {
+            "Server Ready supervisor stop requested."
+        } else {
+            "Supervisor is not running."
+        })
+    }
+
     private fun disconnectAndClear() {
         setStatus("Disconnecting and clearing encrypted credentials/session…")
         runPython("disconnect") {
@@ -296,6 +353,7 @@ class MainActivity : Activity() {
     }
 
     private companion object {
+        const val REQUEST_POST_NOTIFICATIONS = 4108
         const val KEY_API_ID = "telegram_api_id"
         const val KEY_API_HASH = "telegram_api_hash"
         const val KEY_SESSION = "telegram_session"
