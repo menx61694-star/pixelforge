@@ -129,6 +129,17 @@ begin
     from public.pixel_forge_telegram_storage_jobs j
     where j.owner_uid = p_owner_uid and j.provider = 'telegram'
       and j.operation = p_operation and j.idempotency_key = p_idempotency_key;
+    if exists (
+      select 1 from public.pixel_forge_telegram_storage_jobs j
+      where j.id = v_id and (
+        j.staging_object_path is distinct from p_staging_object_path
+        or j.document_id is distinct from p_document_id
+        or j.expected_size is distinct from p_expected_size
+        or j.expected_sha256 is distinct from p_expected_sha256
+      )
+    ) then
+      raise exception 'idempotency key reused with different job parameters' using errcode = '22023';
+    end if;
   end if;
   return query select v_id, v_status, v_created;
 end;
@@ -167,6 +178,10 @@ begin
          updated_at = clock_timestamp()
    where j.owner_uid = v_owner and j.status in ('leased','running')
      and j.lease_expires_at <= clock_timestamp();
+
+  -- Serialize claims across all devices belonging to the same account so two
+  -- simultaneous workers cannot both pass the account-wide concurrency check.
+  perform pg_advisory_xact_lock(hashtextextended(v_owner, 0));
 
   select count(*) into v_count
   from public.pixel_forge_telegram_storage_jobs j
@@ -289,7 +304,7 @@ begin
              case j.attempt_count when 1 then interval '1 minute'
                when 2 then interval '5 minutes' when 3 then interval '15 minutes'
                when 4 then interval '30 minutes' else interval '60 minutes' end
-           ) end,
+           ) + (random() * interval '15 seconds') end,
          error_code = case when coalesce(p_error_code,'') ~ '^[a-z0-9_]{1,64}$' then p_error_code else 'worker_error' end,
          sanitized_error = left(regexp_replace(coalesce(p_sanitized_error,''), '[[:cntrl:]]', ' ', 'g'), 500),
          device_id = null, lease_token_hash = null, lease_expires_at = null,
