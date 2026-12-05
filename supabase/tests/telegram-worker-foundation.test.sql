@@ -4,7 +4,7 @@
 -- This test is read-only and rolls back its transaction.
 
 begin;
-select plan(14);
+select plan(15);
 
 select has_table('public', 'pixel_forge_telegram_worker_devices',
   'Telegram worker device registry exists');
@@ -31,28 +31,28 @@ select ok(
   and not has_table_privilege('anon', 'public.pixel_forge_telegram_worker_devices', 'INSERT')
   and not has_table_privilege('anon', 'public.pixel_forge_telegram_worker_devices', 'UPDATE')
   and not has_table_privilege('anon', 'public.pixel_forge_telegram_worker_devices', 'DELETE'),
-  
+  'anon has no direct worker device privileges'
 );
 select ok(
   not has_table_privilege('authenticated', 'public.pixel_forge_telegram_worker_devices', 'SELECT')
   and not has_table_privilege('authenticated', 'public.pixel_forge_telegram_worker_devices', 'INSERT')
   and not has_table_privilege('authenticated', 'public.pixel_forge_telegram_worker_devices', 'UPDATE')
   and not has_table_privilege('authenticated', 'public.pixel_forge_telegram_worker_devices', 'DELETE'),
-  
+  'authenticated has no direct worker device privileges'
 );
 select ok(
   not has_table_privilege('anon', 'public.pixel_forge_telegram_pairing_challenges', 'SELECT')
   and not has_table_privilege('anon', 'public.pixel_forge_telegram_pairing_challenges', 'INSERT')
   and not has_table_privilege('anon', 'public.pixel_forge_telegram_pairing_challenges', 'UPDATE')
   and not has_table_privilege('anon', 'public.pixel_forge_telegram_pairing_challenges', 'DELETE'),
-  
+  'anon has no direct pairing challenge privileges'
 );
 select ok(
   not has_table_privilege('authenticated', 'public.pixel_forge_telegram_pairing_challenges', 'SELECT')
   and not has_table_privilege('authenticated', 'public.pixel_forge_telegram_pairing_challenges', 'INSERT')
   and not has_table_privilege('authenticated', 'public.pixel_forge_telegram_pairing_challenges', 'UPDATE')
   and not has_table_privilege('authenticated', 'public.pixel_forge_telegram_pairing_challenges', 'DELETE'),
-  
+  'authenticated has no direct pairing challenge privileges'
 );
 select ok(
   not has_table_privilege('anon', 'public.pixel_forge_telegram_storage_jobs', 'SELECT')
@@ -74,13 +74,12 @@ select ok(
   'service_role has required worker device access'
 );
 select ok(
-  has_table_privilege('service_role', 'public.pixel_forge_telegram_storage_jobs', 'SELECT,INSERT,UPDATE,DELETE'),
-  'service_role has required Telegram job access'
-);
-
-select ok(
   has_table_privilege('service_role', 'public.pixel_forge_telegram_pairing_challenges', 'SELECT,INSERT,UPDATE,DELETE'),
   'service_role has required pairing challenge access'
+);
+select ok(
+  has_table_privilege('service_role', 'public.pixel_forge_telegram_storage_jobs', 'SELECT,INSERT,UPDATE,DELETE'),
+  'service_role has required Telegram job access'
 );
 
 select * from finish();
