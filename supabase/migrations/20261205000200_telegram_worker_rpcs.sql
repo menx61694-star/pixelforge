@@ -42,7 +42,8 @@ as $$
 declare v_owner text; v_device uuid; v_scopes text[];
 begin
   if p_challenge_hash is null or p_token_hash is null or p_device_label is null
-     or p_challenge_hash !~ '^[0-9a-f]{64}
+     or p_challenge_hash !~ '^[0-9a-f]{64}$'
+     or p_token_hash !~ '^[0-9a-f]{64}$'
      or length(btrim(coalesce(p_device_label,''))) not between 1 and 80 then
     raise exception 'invalid pairing request' using errcode = '22023';
   end if;
@@ -161,7 +162,8 @@ as $$
 declare v_owner text; v_count integer;
 begin
   if p_lease_token_hash is null or p_lease_expires_at is null
-     or p_lease_token_hash !~ '^[0-9a-f]{64}
+     or p_lease_token_hash !~ '^[0-9a-f]{64}$'
+     or p_lease_expires_at <= clock_timestamp()
      or p_lease_expires_at > clock_timestamp() + interval '10 minutes' then
     raise exception 'invalid lease request' using errcode = '22023';
   end if;
