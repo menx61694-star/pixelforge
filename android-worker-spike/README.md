@@ -42,7 +42,9 @@ OTP and 2-step passwords are not saved. The Telegram session and API credentials
 - The login flow has been validated on the user's Android device; real file transfer remains pending until the user runs the new transfer test on-device.
 - The user-triggered transfer test sends one generated 32 KiB probe to the authenticated account's Saved Messages, downloads that exact message, checks byte count and SHA-256, then attempts to delete the test message. It does not enumerate dialogs or inspect existing messages/files.
 - The current Python authorization module keeps the in-progress login client and phone-code hash in process memory; a process death during login requires requesting a fresh code.
-- Foreground service, screen-off execution, OEM battery behavior, job queue, and broad Android 12+ compatibility remain untested.
+- A user-started foreground-service lifecycle spike is now present. It displays a persistent "Server Ready" notification and intentionally performs no Supabase polling, queue claim, or Telegram transfer.
+- Screen-off persistence, notification permission behavior, Android 15 dataSync timeout handling on a physical device, OEM battery behavior, and broad Android 12+ compatibility remain untested.
+- The service uses Android's `dataSync` foreground-service type. On Android 15 / target API 35+, the system enforces a shared six-hour-per-24-hour budget and invokes the timeout callback; this spike stops instead of attempting a restart.
 - The sample is not production-ready and does not contain production storage integration.
 
 
