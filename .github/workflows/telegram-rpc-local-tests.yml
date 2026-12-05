@@ -1,0 +1,50 @@
+name: Telegram RPC Local Database Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "supabase/migrations/**telegram_worker**.sql"
+      - "supabase/tests/telegram-worker-*.test.sql"
+      - "supabase/config.toml"
+      - ".github/workflows/telegram-rpc-local-tests.yml"
+  push:
+    branches:
+      - feat/telegram-smart-storage
+    paths:
+      - "supabase/migrations/**telegram_worker**.sql"
+      - "supabase/tests/telegram-worker-*.test.sql"
+      - "supabase/config.toml"
+      - ".github/workflows/telegram-rpc-local-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-supabase:
+    name: Apply migrations and run pgTAP locally
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start disposable local Supabase stack
+        run: supabase start
+
+      - name: Apply all migrations to disposable database
+        run: supabase db reset --local
+
+      - name: Run pgTAP suites
+        run: supabase test db
+
+      - name: Stop disposable Supabase stack
+        if: always()
+        run: supabase stop --no-backup
