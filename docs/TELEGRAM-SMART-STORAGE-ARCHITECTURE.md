@@ -514,3 +514,12 @@ Enforcement requirements:
 - The 2 GiB app cap is not a guarantee that Telegram accepts every file up to that size; Telegram's current limits and the connected account's capabilities remain authoritative.
 - These are initial defaults, not a promise of 24×7 Android execution. If the phone is unavailable, jobs remain queued/retryable.
 
+## 17. Telegram database foundation validation (2026-12-05)
+
+- [x] Re-fetched and reviewed `supabase/telegram-worker-foundation.sql` and `supabase/tests/telegram-worker-foundation.test.sql` from the feature branch.
+- [x] Confirmed the live Supabase project is healthy and the three Telegram foundation tables are not yet present before validation.
+- [x] Executed the foundation DDL inside a database transaction, followed by 15 equivalent schema/RLS/privilege assertions. All 15 returned `passed: true`.
+- [x] Rolled back the validation transaction. The three Telegram tables were not retained in production; no production migration was applied.
+- [ ] The committed pgTAP test file itself has not yet been run through `supabase test db` on a local Supabase stack. The remote transactional assertion run is a separate validation and must not be described as a completed local pgTAP run.
+- [ ] Before applying any production migration, run the committed pgTAP file locally and review the full RLS/grant model and server-side RPC/Edge Function authorization design.
+- Gate: the transactional schema/RLS/privilege checks passed; local pgTAP execution, RPC/Edge Function implementation, worker pairing, and production migration remain pending. Google Drive tables, functions, and records were not changed by this validation.
