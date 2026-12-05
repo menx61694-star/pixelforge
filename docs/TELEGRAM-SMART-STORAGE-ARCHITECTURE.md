@@ -548,3 +548,14 @@ Enforcement requirements:
 - [ ] Behavioral pgTAP tests for replay, owner isolation, race conditions, stale/revoked leases, retry limits, concurrency, progress and completion integrity remain pending.
 - [ ] Edge Function, staging bucket, permission migration and published-document Telegram references remain unimplemented.
 - Gate: implementation draft and structural test draft committed to the feature branch only. No production database, deployed function, Drive code, or Drive permissions were changed. Do not apply this migration to production.
+
+
+## 20. Local Supabase validation workflow preparation (2026-12-05)
+
+- [x] Copied the Telegram foundation and RPC SQL into ordered Supabase migrations: `20261205000100_telegram_worker_foundation.sql` and `20261205000200_telegram_worker_rpcs.sql`.
+- [x] Kept the original root SQL drafts for review; both migration copies were updated in lockstep after null-input validation hardening.
+- [x] Added `.github/workflows/telegram-rpc-local-tests.yml` to start a disposable Supabase stack on GitHub Actions, apply migrations with `supabase db reset --local`, run pgTAP, and stop the stack.
+- [x] Expanded RPC structural tests to 50 assertions, including SECURITY DEFINER and empty search_path checks.
+- [ ] GitHub Actions workflow has not yet been observed running; migration SQL and pgTAP remain unverified at runtime.
+- [ ] Behavioral tests (pairing replay, owner isolation, simultaneous claim race, lease expiry/revocation, retry ceiling, idempotency collision and transfer integrity) remain pending.
+- Gate: only repository files/workflow changed on `feat/telegram-smart-storage`; no production DB or deployed Edge Function was used. Google Drive remains untouched.
