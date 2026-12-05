@@ -534,3 +534,17 @@ Enforcement requirements:
 - [ ] Telegram Edge Function and its unit/security tests are not implemented.
 - [ ] Staging bucket/capability flow, Telegram published-document fields, and additive permission rows are not implemented.
 - Gate: security contract documented and committed; implementation and all runtime/database tests remain pending. No production database or deployed Edge Function was changed.
+
+
+## 19. Telegram backend RPC SQL draft (2026-12-05)
+
+- [x] Added `supabase/telegram-worker-rpcs.sql` with 12 private, `SECURITY DEFINER`, empty-search-path RPCs for pairing challenge create/consume, worker authentication, heartbeat, idempotent job creation, atomic claim, start, progress, completion, failure, device revoke and job cancel.
+- [x] Added service_role-only function execution grants and explicit revokes from PUBLIC, anon and authenticated.
+- [x] Added `supabase/tests/telegram-worker-rpcs.test.sql` with 48 structural pgTAP assertions covering all 12 function signatures and execution grants.
+- [x] Hardened account-wide two-job claim concurrency with an owner-scoped transaction advisory lock; added idempotency-key parameter consistency checks and bounded retry jitter.
+- [x] Updated the RPC contract to record the added job-creation RPC and the Edge Function's independent staging-object verification responsibility.
+- [ ] SQL migration has not been executed on a disposable local Supabase database; syntax and runtime behavior remain unverified.
+- [ ] Structural pgTAP suite has not been executed locally.
+- [ ] Behavioral pgTAP tests for replay, owner isolation, race conditions, stale/revoked leases, retry limits, concurrency, progress and completion integrity remain pending.
+- [ ] Edge Function, staging bucket, permission migration and published-document Telegram references remain unimplemented.
+- Gate: implementation draft and structural test draft committed to the feature branch only. No production database, deployed function, Drive code, or Drive permissions were changed. Do not apply this migration to production.
