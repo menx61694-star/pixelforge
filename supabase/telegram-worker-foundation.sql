@@ -79,7 +79,8 @@ create table if not exists public.pixel_forge_telegram_storage_jobs (
   constraint pixel_forge_telegram_job_lease_consistency
     check ((status in ('leased','running') and device_id is not null
             and lease_token_hash is not null and lease_expires_at is not null)
-        or (status not in ('leased','running'))),
+        or (status not in ('leased','running')
+            and lease_token_hash is null and lease_expires_at is null)),
   constraint pixel_forge_telegram_job_completion_consistency
     check ((status = 'succeeded' and completed_at is not null
             and actual_size is not null and actual_sha256 is not null)
