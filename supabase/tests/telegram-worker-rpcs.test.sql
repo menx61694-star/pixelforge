@@ -8,29 +8,29 @@ begin;
 select plan(50);
 
 select has_function('private','telegram_create_pairing_challenge',
-  'text, text, timestamp with time zone','pairing challenge RPC exists');
+  ARRAY['text', 'text', 'timestamp with time zone'],'pairing challenge RPC exists');
 select has_function('private','telegram_consume_pairing_challenge',
-  'text, text, text, text','pairing consume RPC exists');
+  ARRAY['text', 'text', 'text', 'text'],'pairing consume RPC exists');
 select has_function('private','telegram_authenticate_worker',
-  'text','worker authentication RPC exists');
+  ARRAY['text'],'worker authentication RPC exists');
 select has_function('private','telegram_device_heartbeat',
-  'uuid, text','device heartbeat RPC exists');
+  ARRAY['uuid', 'text'],'device heartbeat RPC exists');
 select has_function('private','telegram_create_job',
-  'text, text, text, text, uuid, bigint, text','idempotent job creation RPC exists');
+  ARRAY['text', 'text', 'text', 'text', 'uuid', 'bigint', 'text'],'idempotent job creation RPC exists');
 select has_function('private','telegram_claim_job',
-  'uuid, text, timestamp with time zone','atomic job claim RPC exists');
+  ARRAY['uuid', 'text', 'timestamp with time zone'],'atomic job claim RPC exists');
 select has_function('private','telegram_job_start',
-  'uuid, uuid, text','job start RPC exists');
+  ARRAY['uuid', 'uuid', 'text'],'job start RPC exists');
 select has_function('private','telegram_job_progress',
-  'uuid, uuid, text, bigint, timestamp with time zone','job progress RPC exists');
+  ARRAY['uuid', 'uuid', 'text', 'bigint', 'timestamp with time zone'],'job progress RPC exists');
 select has_function('private','telegram_job_complete',
-  'uuid, uuid, text, bigint, text, text','job completion RPC exists');
+  ARRAY['uuid', 'uuid', 'text', 'bigint', 'text', 'text'],'job completion RPC exists');
 select has_function('private','telegram_job_fail',
-  'uuid, uuid, text, text, text','job failure RPC exists');
+  ARRAY['uuid', 'uuid', 'text', 'text', 'text'],'job failure RPC exists');
 select has_function('private','telegram_revoke_device',
-  'text, uuid','device revoke RPC exists');
+  ARRAY['text', 'uuid'],'device revoke RPC exists');
 select has_function('private','telegram_cancel_job',
-  'text, uuid','job cancellation RPC exists');
+  ARRAY['text', 'uuid'],'job cancellation RPC exists');
 
 select ok(has_function_privilege('service_role', to_regprocedure('private.telegram_create_pairing_challenge(text,text,timestamptz)'), 'EXECUTE'), 'service_role can execute pairing challenge');
 select ok(has_function_privilege('service_role', to_regprocedure('private.telegram_consume_pairing_challenge(text,text,text,text)'), 'EXECUTE'), 'service_role can execute pairing consume');
