@@ -5,7 +5,7 @@
 -- intentionally a separate gate before production deployment.
 
 begin;
-select plan(48);
+select plan(50);
 
 select has_function('private','telegram_create_pairing_challenge',
   'text, text, timestamp with time zone','pairing challenge RPC exists');
@@ -69,6 +69,19 @@ select ok(not has_function_privilege('anon', to_regprocedure('private.telegram_r
 select ok(not has_function_privilege('authenticated', to_regprocedure('private.telegram_revoke_device(text,uuid)'), 'EXECUTE'), 'authenticated cannot revoke devices');
 select ok(not has_function_privilege('anon', to_regprocedure('private.telegram_cancel_job(text,uuid)'), 'EXECUTE'), 'anon cannot cancel jobs');
 select ok(not has_function_privilege('authenticated', to_regprocedure('private.telegram_cancel_job(text,uuid)'), 'EXECUTE'), 'authenticated cannot cancel jobs');
+
+select ok(
+  (select count(*) = 12 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'private' and p.proname like 'telegram\\_%' escape '\\'
+     and p.prosecdef),
+  'all Telegram RPCs are SECURITY DEFINER'
+);
+select ok(
+  (select count(*) = 12 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'private' and p.proname like 'telegram\\_%' escape '\\'
+     and coalesce(p.proconfig, array[]::text[]) @> array['search_path=""']),
+  'all Telegram RPCs pin an empty search_path'
+);
 
 select * from finish();
 rollback;
