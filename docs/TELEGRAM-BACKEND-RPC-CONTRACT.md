@@ -66,7 +66,7 @@ All function signatures and return types are to be fixed in the SQL migration an
 10. `private.telegram_revoke_device(owner_uid, device_id)`
 11. `private.telegram_cancel_job(owner_uid, job_id)`
 
-The exact signatures may be adjusted during implementation, but the security semantics above are mandatory. No function may accept a raw worker token or Telegram credential; Edge Function hashes worker tokens before calling the DB.
+The implemented draft signatures are in `supabase/telegram-worker-rpcs.sql`. An additional `private.telegram_create_job(owner_uid, operation, idempotency_key, staging_object_path, document_id, expected_size, expected_sha256)` RPC was added so the trusted Edge Function can create jobs without direct table writes. No function accepts a raw worker token or Telegram credential; the Edge Function hashes worker tokens before calling the DB. All functions are private-schema and service_role-only.
 
 ## 5. Required invariants
 
@@ -80,7 +80,7 @@ The exact signatures may be adjusted during implementation, but the security sem
 - Idempotency uniqueness is enforced by the database on owner/provider/operation/key.
 - Job attempt count never exceeds five; active transfers never exceed two per device/account.
 - File size is capped at 2 GiB; progress is non-negative and cannot move backwards.
-- Success requires independently verified expected/actual size and SHA-256; terminal completion is immutable.
+- Success requires the Edge Function to independently inspect the exact staged object and pass verified size/SHA-256 to the completion RPC; the RPC compares these against expected metadata and commits atomically. Terminal completion is immutable.
 - Telegram channel ID and message references are server-controlled and never exposed in public listing responses.
 - Browser roles have no direct table access. Service role is the only table/RPC principal.
 - RPCs must not be reachable through the exposed PostgREST public schema; use the non-exposed `private` schema and explicit grants.
@@ -109,4 +109,5 @@ Before rollout:
 
 ## 8. Known prerequisites
 
-The current foundation table draft does not yet include an idempotency request table, staging bucket, published-document Telegram reference columns, Telegram permissions, or RPCs. These must be handled in additive, separately tested migrations. This contract does not authorize changing the existing published-document source constraints.
+The current foundation table draft does not yet include a separate idempotency request table, staging bucket, published-document Telegram reference columns, or Telegram permissions. The RPC draft uses the foundation's unique idempotency constraint for request deduplication; staging, document references and permissions remain separate additive migrations. The RPC migration is not yet executed on a local test database. This contract does not authorize changing the existing published-document source constraints.
+\n## 9. Current RPC draft implementation notes\n\n- The draft adds 12 private RPCs, including the missing idempotent `telegram_create_job` operation.\n- Claim serializes by owner with a transaction-scoped advisory lock, uses `FOR UPDATE SKIP LOCKED`, and enforces the account-wide two-active-job limit.\n- Pairing challenges expire within five minutes and are consumed with a single conditional update. Lease duration is capped at ten minutes; progress is monotonic and throttled to 30 seconds; retries use the approved 1/5/15/30/60-minute schedule plus up to 15 seconds jitter.\n- The completion RPC trusts only the server-side Edge Function as caller. The Edge Function must independently inspect the exact staging object before it supplies verified size/hash; the RPC checks expected metadata and performs the terminal transition.\n- The accompanying pgTAP file currently covers function existence and role grants only. Behavioral, race, and local execution tests remain mandatory.\n
