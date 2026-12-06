@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - feat/telegram-smart-storage
+      - test/android-keystore-vault
+    paths:
+      - "android-worker-spike/**"
+      - ".github/workflows/telegram-worker-spike.yml"
+  pull_request:
+    branches:
+      - feat/telegram-smart-storage
     paths:
       - "android-worker-spike/**"
       - ".github/workflows/telegram-worker-spike.yml"
@@ -14,7 +21,7 @@ permissions:
 
 jobs:
   assemble:
-    name: Build stable-signed Chaquopy APK
+    name: Build stable-signed Chaquopy APK and verify Keystore vault
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -88,6 +95,16 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/aapt" dump badging "$APK" | grep -E "package:|application-label:"
+
+      - name: Run Android Keystore vault instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: gradle -p android-worker-spike connectedDebugAndroidTest --stacktrace
 
       - name: Upload stable-signed APK
         uses: actions/upload-artifact@v4
