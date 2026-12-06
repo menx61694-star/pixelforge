@@ -4,7 +4,7 @@
 -- progress monotonicity, completion integrity, cancellation and revocation.
 
 begin;
-select plan(22);
+select plan(27);
 
 create temporary table telegram_test_ctx (
   owner_a text,
@@ -18,7 +18,8 @@ create temporary table telegram_test_ctx (
   job_b uuid,
   retry_job uuid,
   heartbeat_job uuid,
-  heartbeat_lease_expires_at timestamptz
+  heartbeat_lease_expires_at timestamptz,
+  expired_job uuid
 ) on commit drop;
 
 insert into telegram_test_ctx(owner_a, owner_b, challenge_hash, token_hash, lease_hash)
@@ -275,6 +276,70 @@ select is(
    where id = (select retry_job from telegram_test_ctx)),
   'failed',
   'job reaches terminal failed state at max attempts'
+);
+
+-- Expired leases are rejected and safely reclaimed with a fresh lease token.
+update telegram_test_ctx c
+set expired_job = (
+  select j.job_id
+  from private.telegram_create_job(
+    c.owner_a, 'download', 'pgTAP-expired-lease-01',
+    'telegram-staging/expired', null, null, null
+  ) j
+);
+
+select is(
+  (select count(*)::integer
+   from private.telegram_claim_job(
+     (select device_a from telegram_test_ctx),
+     repeat('6',64),
+     clock_timestamp() + interval '5 minutes'
+   )),
+  1,
+  'expired-lease test job is initially claimed'
+);
+
+update public.pixel_forge_telegram_storage_jobs
+set lease_expires_at = clock_timestamp() - interval '1 second'
+where id = (select expired_job from telegram_test_ctx);
+
+select is(
+  private.telegram_job_start(
+    (select expired_job from telegram_test_ctx),
+    (select device_a from telegram_test_ctx),
+    repeat('6',64)
+  ),
+  false,
+  'worker cannot start a job after its lease expires'
+);
+
+select is(
+  (select count(*)::integer
+   from private.telegram_claim_job(
+     (select device_a from telegram_test_ctx),
+     repeat('5',64),
+     clock_timestamp() + interval '5 minutes'
+   )),
+  1,
+  'another claim reclaims the expired job'
+);
+
+select is(
+  (select j.attempt_count
+   from public.pixel_forge_telegram_storage_jobs j
+   where j.id = (select expired_job from telegram_test_ctx)),
+  2,
+  'reclaimed job increments its attempt count'
+);
+
+select is(
+  private.telegram_job_start(
+    (select expired_job from telegram_test_ctx),
+    (select device_a from telegram_test_ctx),
+    repeat('6',64)
+  ),
+  false,
+  'previous lease token is rejected after reclaim'
 );
 
 -- Device heartbeat must not extend or otherwise mutate a job lease.
