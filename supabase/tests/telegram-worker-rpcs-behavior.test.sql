@@ -54,6 +54,7 @@ select throws_ok(
     'test'
   ),
   '28000',
+  'pairing challenge invalid or already used',
   'replayed pairing challenge is rejected'
 );
 
@@ -76,13 +77,14 @@ select is(
 );
 
 -- Idempotent create returns the same row; a changed payload under the same key fails.
-insert into telegram_test_ctx(job_a)
-select j.job_id
-from telegram_test_ctx c
-cross join lateral private.telegram_create_job(
-  c.owner_a, 'upload', 'pgTAP-idempotency-key-01',
-  'telegram-staging/pgTAP-a', null, 32768, repeat('f',64)
-) j;
+update telegram_test_ctx c
+set job_a = (
+  select j.job_id
+  from private.telegram_create_job(
+    c.owner_a, 'upload', 'pgTAP-idempotency-key-01',
+    'telegram-staging/pgTAP-a', null, 32768, repeat('f',64)
+  ) j
+);
 
 select is(
   (select was_created
@@ -105,13 +107,14 @@ select throws_ok(
 );
 
 -- A different owner's job cannot be cancelled by owner A.
-insert into telegram_test_ctx(job_b)
-select j.job_id
-from telegram_test_ctx c
-cross join lateral private.telegram_create_job(
-  c.owner_b, 'download', 'pgTAP-owner-b-job-01',
-  'telegram-staging/pgTAP-b', null, null, null
-) j;
+update telegram_test_ctx c
+set job_b = (
+  select j.job_id
+  from private.telegram_create_job(
+    c.owner_b, 'download', 'pgTAP-owner-b-job-01',
+    'telegram-staging/pgTAP-b', null, null, null
+  ) j
+);
 
 select is(
   private.telegram_cancel_job(
@@ -222,13 +225,14 @@ select is(
 );
 
 -- A one-attempt job becomes terminal after its first worker failure.
-insert into telegram_test_ctx(retry_job)
-select j.job_id
-from telegram_test_ctx c
-cross join lateral private.telegram_create_job(
-  c.owner_a, 'download', 'pgTAP-retry-ceiling-01',
-  'telegram-staging/retry', null, null, null
-) j;
+update telegram_test_ctx c
+set retry_job = (
+  select j.job_id
+  from private.telegram_create_job(
+    c.owner_a, 'download', 'pgTAP-retry-ceiling-01',
+    'telegram-staging/retry', null, null, null
+  ) j
+);
 
 update public.pixel_forge_telegram_storage_jobs
 set max_attempts = 1
