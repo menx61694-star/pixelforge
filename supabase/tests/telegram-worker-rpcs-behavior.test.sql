@@ -4,7 +4,7 @@
 -- progress monotonicity, completion integrity, cancellation and revocation.
 
 begin;
-select plan(19);
+select plan(22);
 
 create temporary table telegram_test_ctx (
   owner_a text,
@@ -16,7 +16,9 @@ create temporary table telegram_test_ctx (
   device_b uuid,
   job_a uuid,
   job_b uuid,
-  retry_job uuid
+  retry_job uuid,
+  heartbeat_job uuid,
+  heartbeat_lease_expires_at timestamptz
 ) on commit drop;
 
 insert into telegram_test_ctx(owner_a, owner_b, challenge_hash, token_hash, lease_hash)
@@ -273,6 +275,51 @@ select is(
    where id = (select retry_job from telegram_test_ctx)),
   'failed',
   'job reaches terminal failed state at max attempts'
+);
+
+-- Device heartbeat must not extend or otherwise mutate a job lease.
+update telegram_test_ctx c
+set heartbeat_job = (
+  select j.job_id
+  from private.telegram_create_job(
+    c.owner_a, 'download', 'pgTAP-heartbeat-lease-01',
+    'telegram-staging/heartbeat', null, null, null
+  ) j
+);
+
+select is(
+  (select count(*)::integer
+   from private.telegram_claim_job(
+     (select device_a from telegram_test_ctx),
+     repeat('7',64),
+     clock_timestamp() + interval '5 minutes'
+   )),
+  1,
+  'heartbeat test job is claimed'
+);
+
+update telegram_test_ctx c
+set heartbeat_lease_expires_at = (
+  select j.lease_expires_at
+  from public.pixel_forge_telegram_storage_jobs j
+  where j.id = c.heartbeat_job
+);
+
+select is(
+  private.telegram_device_heartbeat(
+    (select device_a from telegram_test_ctx),
+    'pgTAP-heartbeat-test'
+  ),
+  true,
+  'active device heartbeat succeeds'
+);
+
+select is(
+  (select j.lease_expires_at
+   from public.pixel_forge_telegram_storage_jobs j
+   where j.id = (select heartbeat_job from telegram_test_ctx)),
+  (select heartbeat_lease_expires_at from telegram_test_ctx),
+  'device heartbeat does not renew the job lease'
 );
 
 -- Revocation invalidates authentication and heartbeat.
