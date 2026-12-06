@@ -31,10 +31,12 @@ select private.telegram_create_pairing_challenge(
 ) from telegram_test_ctx;
 
 update telegram_test_ctx c
-set device_a = p.device_id
-from lateral private.telegram_consume_pairing_challenge(
-  c.challenge_hash, 'pgTAP device A', c.token_hash, 'test'
-) p;
+set device_a = (
+  select p.device_id
+  from private.telegram_consume_pairing_challenge(
+    c.challenge_hash, 'pgTAP device A', c.token_hash, 'test'
+  ) p
+);
 
 select is(
   (select d.owner_uid from public.pixel_forge_telegram_worker_devices d
