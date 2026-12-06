@@ -100,8 +100,12 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           # GitHub-hosted Linux runners do not expose hardware virtualization.
-          # The emulator otherwise exits immediately with "-accel off" unsupported.
+          # TCG permits the x86_64 emulator to boot without KVM.
           ANDROID_I_WANT_MY_TCG: "yes"
+          # Gradle evaluates the stable signing config for connectedAndroidTest too.
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         with:
           api-level: 35
           target: default
