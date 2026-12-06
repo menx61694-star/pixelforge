@@ -12,7 +12,7 @@ import os
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from urllib.parse import urlparse
 
 import psycopg
 
@@ -167,16 +167,16 @@ def main() -> None:
     if ITERATIONS < 1 or ITERATIONS > 50:
         raise SystemExit("TELEGRAM_RACE_ITERATIONS must be between 1 and 50")
 
-    # Fail early if CI accidentally points this test at a non-local database.
-    with psycopg.connect(DATABASE_URL, autocommit=True) as conn:
-        server_addr = conn.execute(
-            "select coalesce(inet_server_addr()::text, 'local-socket')"
-        ).fetchone()[0]
-        server_port = conn.execute("select inet_server_port()").fetchone()[0]
-        if server_addr not in {"127.0.0.1", "::1", "local-socket"} or server_port != 54322:
-            raise SystemExit(
-                f"Refusing non-disposable database endpoint: {server_addr}:{server_port}"
-            )
+    # Validate the client endpoint before opening any test connections.
+    endpoint = urlparse(DATABASE_URL)
+    if endpoint.scheme not in {"postgres", "postgresql"} or (
+        endpoint.hostname not in {"127.0.0.1", "localhost", "::1"}
+        or endpoint.port != 54322
+    ):
+        raise SystemExit(
+            "Refusing non-disposable database URL; expected local Supabase "
+            "Postgres at 127.0.0.1:54322"
+        )
 
     print(f"Running {ITERATIONS} isolated PostgreSQL claim-race iterations")
     for iteration in range(1, ITERATIONS + 1):
