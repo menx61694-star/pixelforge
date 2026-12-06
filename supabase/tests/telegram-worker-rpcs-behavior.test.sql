@@ -4,7 +4,7 @@
 -- progress monotonicity, completion integrity, cancellation and revocation.
 
 begin;
-select plan(32);
+select plan(37);
 
 create temporary table telegram_test_ctx (
   owner_a text,
@@ -19,7 +19,8 @@ create temporary table telegram_test_ctx (
   retry_job uuid,
   heartbeat_job uuid,
   heartbeat_lease_expires_at timestamptz,
-  expired_job uuid
+  expired_job uuid,
+  revoke_job uuid
 ) on commit drop;
 
 insert into telegram_test_ctx(owner_a, owner_b, challenge_hash, token_hash, lease_hash)
@@ -446,6 +447,63 @@ select is(
    )),
   0,
   'third claim is blocked at two active account jobs'
+);
+
+-- Revocation must also release active jobs and invalidate the old lease.
+update telegram_test_ctx c
+set revoke_job = (
+  select j.id
+  from public.pixel_forge_telegram_storage_jobs j
+  where j.device_id = c.device_b
+    and j.lease_token_hash = repeat('4',64)
+    and j.status = 'leased'
+  order by j.created_at
+  limit 1
+);
+
+select is(
+  private.telegram_revoke_device(
+    (select owner_b from telegram_test_ctx),
+    (select device_b from telegram_test_ctx)
+  ),
+  true,
+  'owner B can revoke their enrolled device'
+);
+
+select is(
+  (select j.status
+   from public.pixel_forge_telegram_storage_jobs j
+   where j.id = (select revoke_job from telegram_test_ctx)),
+  'retry_wait',
+  'revocation releases active job back to retry queue'
+);
+
+select is(
+  (select j.device_id is null
+       and j.lease_token_hash is null
+       and j.lease_expires_at is null
+       and j.error_code = 'device_revoked'
+   from public.pixel_forge_telegram_storage_jobs j
+   where j.id = (select revoke_job from telegram_test_ctx)),
+  true,
+  'revocation clears device and lease credentials from active job'
+);
+
+select is(
+  private.telegram_job_start(
+    (select revoke_job from telegram_test_ctx),
+    (select device_b from telegram_test_ctx),
+    repeat('4',64)
+  ),
+  false,
+  'revoked device cannot mutate its formerly leased job'
+);
+
+select is(
+  (select count(*)::integer
+   from private.telegram_authenticate_worker(repeat('e',64))),
+  0,
+  'revoked device B token no longer authenticates'
 );
 
 -- Revocation invalidates authentication and heartbeat.
