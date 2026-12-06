@@ -4,7 +4,7 @@
 -- progress monotonicity, completion integrity, cancellation and revocation.
 
 begin;
-select plan(30);
+select plan(32);
 
 create temporary table telegram_test_ctx (
   owner_a text,
@@ -127,6 +127,23 @@ select is(
   ),
   false,
   'owner A cannot cancel owner B job'
+);
+
+select is(
+  private.telegram_cancel_job(
+    (select owner_b from telegram_test_ctx),
+    (select job_b from telegram_test_ctx)
+  ),
+  true,
+  'job owner can cancel their own job'
+);
+
+select is(
+  (select j.status
+   from public.pixel_forge_telegram_storage_jobs j
+   where j.id = (select job_b from telegram_test_ctx)),
+  'cancelled',
+  'owner cancellation moves job to cancelled state'
 );
 
 -- Claim/start, reject stale/wrong lease, enforce monotonic progress and verify bytes/hash.
