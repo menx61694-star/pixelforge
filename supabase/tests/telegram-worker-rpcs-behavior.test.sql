@@ -4,7 +4,7 @@
 -- progress monotonicity, completion integrity, cancellation and revocation.
 
 begin;
-select plan(27);
+select plan(30);
 
 create temporary table telegram_test_ctx (
   owner_a text,
@@ -385,6 +385,50 @@ select is(
    where j.id = (select heartbeat_job from telegram_test_ctx)),
   (select heartbeat_lease_expires_at from telegram_test_ctx),
   'device heartbeat does not renew the job lease'
+);
+
+-- Enforce the account-wide maximum of two active jobs.
+select * from private.telegram_create_job(
+  'pgTAP-owner-b', 'download', 'pgTAP-concurrency-cap-02',
+  'telegram-staging/cap-02', null, null, null
+);
+
+select * from private.telegram_create_job(
+  'pgTAP-owner-b', 'download', 'pgTAP-concurrency-cap-03',
+  'telegram-staging/cap-03', null, null, null
+);
+
+select is(
+  (select count(*)::integer
+   from private.telegram_claim_job(
+     (select device_b from telegram_test_ctx),
+     repeat('4',64),
+     clock_timestamp() + interval '5 minutes'
+   )),
+  1,
+  'first account job can be claimed'
+);
+
+select is(
+  (select count(*)::integer
+   from private.telegram_claim_job(
+     (select device_b from telegram_test_ctx),
+     repeat('3',64),
+     clock_timestamp() + interval '5 minutes'
+   )),
+  1,
+  'second account job can be claimed'
+);
+
+select is(
+  (select count(*)::integer
+   from private.telegram_claim_job(
+     (select device_b from telegram_test_ctx),
+     repeat('2',64),
+     clock_timestamp() + interval '5 minutes'
+   )),
+  0,
+  'third claim is blocked at two active account jobs'
 );
 
 -- Revocation invalidates authentication and heartbeat.
