@@ -5,6 +5,7 @@ on:
     branches:
       - feat/telegram-smart-storage
       - test/android-keystore-vault
+      - test/android-supervisor-lifecycle
     paths:
       - "android-worker-spike/**"
       - ".github/workflows/telegram-worker-spike.yml"
