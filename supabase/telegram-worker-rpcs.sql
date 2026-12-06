@@ -58,11 +58,11 @@ begin
     raise exception 'pairing challenge invalid or already used' using errcode = '28000';
   end if;
 
-  insert into public.pixel_forge_telegram_worker_devices
+  insert into public.pixel_forge_telegram_worker_devices as device
     (owner_uid, label, token_hash, app_version, last_seen_at)
   values (v_owner, btrim(p_device_label), p_token_hash,
           nullif(left(coalesce(p_app_version,''),40),''), clock_timestamp())
-  returning id, scopes into v_device, v_scopes;
+  returning device.id, device.scopes into v_device, v_scopes;
   return query select v_device, v_owner, v_scopes;
 end;
 $$;
