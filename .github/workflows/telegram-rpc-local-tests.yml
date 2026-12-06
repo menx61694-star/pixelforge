@@ -7,6 +7,7 @@ on:
     paths:
       - "supabase/migrations/**telegram_worker**.sql"
       - "supabase/tests/telegram-worker-*.test.sql"
+      - "supabase/tests/telegram-claim-race.py"
       - "supabase/config.toml"
       - ".github/workflows/telegram-rpc-local-tests.yml"
   push:
@@ -15,6 +16,7 @@ on:
     paths:
       - "supabase/migrations/**telegram_worker**.sql"
       - "supabase/tests/telegram-worker-*.test.sql"
+      - "supabase/tests/telegram-claim-race.py"
       - "supabase/config.toml"
       - ".github/workflows/telegram-rpc-local-tests.yml"
   workflow_dispatch:
@@ -24,12 +26,20 @@ permissions:
 
 jobs:
   local-supabase:
-    name: Apply migrations and run pgTAP locally
+    name: Apply migrations, pgTAP and real parallel claim race
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Set up Python for independent PostgreSQL sessions
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PostgreSQL test driver
+        run: python -m pip install "psycopg[binary]==3.2.6"
 
       - name: Set up Supabase CLI
         id: supabase_cli
@@ -45,6 +55,12 @@ jobs:
 
       - name: Run pgTAP suites
         run: supabase test db
+
+      - name: Run real two-session account claim race
+        env:
+          TELEGRAM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          TELEGRAM_RACE_ITERATIONS: "10"
+        run: python supabase/tests/telegram-claim-race.py
 
       - name: Stop disposable Supabase stack
         if: always() && steps.supabase_cli.outcome == 'success'
