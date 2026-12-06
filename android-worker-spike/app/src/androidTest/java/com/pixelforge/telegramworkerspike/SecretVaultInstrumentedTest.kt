@@ -1,12 +1,10 @@
 package com.pixelforge.telegramworkerspike
 
-import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.security.KeyStore
 import javax.crypto.Cipher
-import javax.crypto.spec.GCMParameterSpec
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
