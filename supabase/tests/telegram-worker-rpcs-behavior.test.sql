@@ -103,6 +103,7 @@ select throws_ok(
     'telegram-staging/pgTAP-a', repeat('f',64)
   ),
   '22023',
+  'idempotency key reused with different job parameters',
   'idempotency key with changed parameters is rejected'
 );
 
