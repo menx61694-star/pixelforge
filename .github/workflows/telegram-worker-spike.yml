@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - feat/telegram-smart-storage
+      - test/android-keystore-vault
+    paths:
+      - "android-worker-spike/**"
+      - ".github/workflows/telegram-worker-spike.yml"
+  pull_request:
+    branches:
+      - feat/telegram-smart-storage
     paths:
       - "android-worker-spike/**"
       - ".github/workflows/telegram-worker-spike.yml"
@@ -14,7 +21,7 @@ permissions:
 
 jobs:
   assemble:
-    name: Build stable-signed Chaquopy APK
+    name: Build stable-signed Chaquopy APK and verify Keystore vault
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -88,6 +95,32 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/aapt" dump badging "$APK" | grep -E "package:|application-label:"
+
+      - name: Run Android Keystore vault instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub-hosted Linux runners do not expose hardware virtualization.
+          # TCG permits the x86_64 emulator to boot without KVM.
+          ANDROID_I_WANT_MY_TCG: "yes"
+          # Gradle evaluates the stable signing config for connectedAndroidTest too.
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -camera-back none -no-snapshot
+          script: |
+            adb devices
+            adb shell getprop sys.boot_completed
+            gradle -p android-worker-spike connectedDebugAndroidTest --stacktrace
 
       - name: Upload stable-signed APK
         uses: actions/upload-artifact@v4
