@@ -98,6 +98,10 @@ jobs:
 
       - name: Run Android Keystore vault instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub-hosted Linux runners do not expose hardware virtualization.
+          # The emulator otherwise exits immediately with "-accel off" unsupported.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: default
