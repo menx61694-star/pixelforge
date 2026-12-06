@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - feat/telegram-smart-storage
     paths:
       - "supabase/migrations/**telegram_worker**.sql"
       - "supabase/tests/telegram-worker-*.test.sql"
