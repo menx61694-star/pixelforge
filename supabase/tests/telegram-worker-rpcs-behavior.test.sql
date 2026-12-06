@@ -7,11 +7,11 @@ begin;
 select plan(19);
 
 create temporary table telegram_test_ctx (
-  owner_a text not null,
-  owner_b text not null,
-  challenge_hash text not null,
-  token_hash text not null,
-  lease_hash text not null,
+  owner_a text,
+  owner_b text,
+  challenge_hash text,
+  token_hash text,
+  lease_hash text,
   device_a uuid,
   device_b uuid,
   job_a uuid,
@@ -30,10 +30,9 @@ select private.telegram_create_pairing_challenge(
   owner_a, challenge_hash, clock_timestamp() + interval '4 minutes'
 ) from telegram_test_ctx;
 
-insert into telegram_test_ctx(device_a)
-select p.device_id
-from telegram_test_ctx c
-cross join lateral private.telegram_consume_pairing_challenge(
+update telegram_test_ctx c
+set device_a = p.device_id
+from lateral private.telegram_consume_pairing_challenge(
   c.challenge_hash, 'pgTAP device A', c.token_hash, 'test'
 ) p;
 
