@@ -5,6 +5,7 @@ on:
     branches:
       - feat/telegram-smart-storage
       - test/android-keystore-vault
+      - test/android-supervisor-lifecycle
     paths:
       - "android-worker-spike/**"
       - ".github/workflows/telegram-worker-spike.yml"
@@ -107,7 +108,8 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         with:
-          api-level: 35
+          # Android 12 image is substantially lighter under software-only TCG.
+          api-level: 31
           target: default
           arch: x86_64
           profile: pixel_2
