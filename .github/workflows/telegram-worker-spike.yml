@@ -108,7 +108,8 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         with:
-          api-level: 35
+          # Android 12 image is substantially lighter under software-only TCG.
+          api-level: 31
           target: default
           arch: x86_64
           profile: pixel_2
