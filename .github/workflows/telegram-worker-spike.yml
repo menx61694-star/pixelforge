@@ -6,6 +6,7 @@ on:
       - feat/telegram-smart-storage
       - test/android-keystore-vault
       - test/android-supervisor-lifecycle
+      - test/android-supervisor-notification
     paths:
       - "android-worker-spike/**"
       - ".github/workflows/telegram-worker-spike.yml"
