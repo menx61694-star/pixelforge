@@ -427,14 +427,14 @@ test("Published documents support safe admin-managed tags and public tag search"
   const drive = read("supabase/functions/google-drive-files/index.ts");
   const migration = read("supabase/phase-18-document-tags.sql");
   assert.match(admin, /normalizeDocumentTags/);
-  assert.match(admin, /metadata: \{ tags \}/);
+  assert.match(admin, /metadata: \{ tags, subcategory \}/);
   assert.match(admin, /tagsInput\.value/);
   assert.match(admin, /tags\s*$/m);
   assert.match(library, /doc\.tags/);
-  assert.match(library, /file\.metadata\?\.tags/);
+  assert.match(library, /customMetadata\.tags/);
   assert.match(library, /tagButton\.addEventListener/);
   assert.match(drive, /normalizeTags/);
-  assert.match(drive, /tags, published: true/);
+  assert.match(drive, /tags, subcategory, published: true/);
   assert.ok(migration.includes("add column if not exists tags text[]"));
   assert.match(migration, /using gin \(tags\)/);
 });
@@ -465,7 +465,7 @@ test("Private Vault documents support independently saved private tags", () => {
   const driveList = admin.slice(admin.indexOf("async function loadGoogleDriveFiles"), admin.indexOf("async function publishGoogleDriveFile"));
   const vaultList = admin.slice(admin.indexOf("async function loadFiles()"), admin.indexOf("async function privateVaultTagsRequest"));
   assert.ok(!driveList.includes("saveTags"));
-  assert.ok(vaultList.includes("actions.append(selectionLabel, download, category, tagsInput, saveTags, publish, unpublish, remove)"));
+  assert.ok(vaultList.includes("actions.append(selectionLabel, download, category, subcategoryInput, tagsInput, saveTags, publish, unpublish, remove)"));
   assert.ok(drive.includes('action === "private-tags-list"'));
   assert.ok(drive.includes('action === "private-tags-save"'));
   assert.ok(drive.includes('eq("owner_uid", uid).eq("storage_path", storagePath)'));
