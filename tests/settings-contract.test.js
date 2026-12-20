@@ -709,3 +709,22 @@ test("public PYQ page supports browser-local bookmarks and recently viewed paper
   assert.match(pyqCss, /\.pyq-bookmark-button/);
   assert.match(pyqCss, /\.pyq-personal-tabs/);
 });
+
+
+test("public document library requires a main category and filters admin-defined sections", () => {
+  const libraryHtml = read("library.html");
+  const libraryJs = read("library.js");
+  const adminJs = read("admin.js");
+  const driveFiles = read("supabase/functions/google-drive-files/index.ts");
+  const migration = read("supabase/phase-19-document-sections.sql");
+  assert.match(libraryHtml, /Choose category to view documents/);
+  assert.match(libraryHtml, /id="library-subcategory-filter"/);
+  assert.match(libraryJs, /Choose a category above to view only the documents/);
+  assert.match(libraryJs, /doc\.subcategory/);
+  assert.match(libraryJs, /updateSubcategoryOptions/);
+  assert.match(adminJs, /publish-subcategory/);
+  assert.match(adminJs, /normalizeDocumentSection/);
+  assert.match(adminJs, /metadata: \{ tags, subcategory \}/);
+  assert.match(driveFiles, /subcategory/);
+  assert.match(migration, /add column if not exists subcategory/);
+});
