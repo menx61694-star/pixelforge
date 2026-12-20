@@ -1035,7 +1035,7 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
     const drivePayload = await driveResponse.json();
     if (!driveResponse.ok) throw new Error(drivePayload.error || "Could not load published Drive files.");
     (drivePayload.documents || []).forEach(item => {
-      if (item.drive_file_id) published.set(item.drive_file_id, { category: item.category, tags: Array.isArray(item.tags) ? item.tags : [] });
+      if (item.drive_file_id) published.set(item.drive_file_id, { category: item.category, subcategory: item.subcategory || "", tags: Array.isArray(item.tags) ? item.tags : [] });
     });
     return published;
   }
