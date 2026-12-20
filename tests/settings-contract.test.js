@@ -427,14 +427,14 @@ test("Published documents support safe admin-managed tags and public tag search"
   const drive = read("supabase/functions/google-drive-files/index.ts");
   const migration = read("supabase/phase-18-document-tags.sql");
   assert.match(admin, /normalizeDocumentTags/);
-  assert.match(admin, /metadata: \{ tags \}/);
+  assert.match(admin, /metadata: \{ tags, subcategory \}/);
   assert.match(admin, /tagsInput\.value/);
   assert.match(admin, /tags\s*$/m);
   assert.match(library, /doc\.tags/);
-  assert.match(library, /file\.metadata\?\.tags/);
+  assert.match(library, /customMetadata\.tags/);
   assert.match(library, /tagButton\.addEventListener/);
   assert.match(drive, /normalizeTags/);
-  assert.match(drive, /tags, published: true/);
+  assert.match(drive, /tags, subcategory, published: true/);
   assert.ok(migration.includes("add column if not exists tags text[]"));
   assert.match(migration, /using gin \(tags\)/);
 });
@@ -465,7 +465,7 @@ test("Private Vault documents support independently saved private tags", () => {
   const driveList = admin.slice(admin.indexOf("async function loadGoogleDriveFiles"), admin.indexOf("async function publishGoogleDriveFile"));
   const vaultList = admin.slice(admin.indexOf("async function loadFiles()"), admin.indexOf("async function privateVaultTagsRequest"));
   assert.ok(!driveList.includes("saveTags"));
-  assert.ok(vaultList.includes("actions.append(selectionLabel, download, category, tagsInput, saveTags, publish, unpublish, remove)"));
+  assert.ok(vaultList.includes("actions.append(selectionLabel, download, category, subcategoryInput, tagsInput, saveTags, publish, unpublish, remove)"));
   assert.ok(drive.includes('action === "private-tags-list"'));
   assert.ok(drive.includes('action === "private-tags-save"'));
   assert.ok(drive.includes('eq("owner_uid", uid).eq("storage_path", storagePath)'));
@@ -708,4 +708,27 @@ test("public PYQ page supports browser-local bookmarks and recently viewed paper
   assert.match(pyqJs, /recordViewed\(p\)/);
   assert.match(pyqCss, /\.pyq-bookmark-button/);
   assert.match(pyqCss, /\.pyq-personal-tabs/);
+});
+
+
+test("public document library requires a main category and filters admin-defined sections", () => {
+  const libraryHtml = read("library.html");
+  const libraryJs = read("library.js");
+  const adminJs = read("admin.js");
+  const driveFiles = read("supabase/functions/google-drive-files/index.ts");
+  const migration = read("supabase/phase-19-document-sections.sql");
+  const libraryCss = read("library.css");
+  const adminCss = read("admin.css");
+  assert.match(libraryHtml, /Choose category to view documents/);
+  assert.match(libraryHtml, /id="library-subcategory-filter"/);
+  assert.match(libraryCss, /library-category-picker/);
+  assert.match(adminCss, /publish-subcategory/);
+  assert.match(libraryJs, /Choose a category above to view only the documents/);
+  assert.match(libraryJs, /doc\.subcategory/);
+  assert.match(libraryJs, /updateSubcategoryOptions/);
+  assert.match(adminJs, /publish-subcategory/);
+  assert.match(adminJs, /normalizeDocumentSection/);
+  assert.match(adminJs, /metadata: \{ tags, subcategory \}/);
+  assert.match(driveFiles, /subcategory/);
+  assert.match(migration, /add column if not exists subcategory/);
 });

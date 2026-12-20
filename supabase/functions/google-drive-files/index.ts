@@ -139,7 +139,7 @@ Deno.serve(async (request) => {
     // Public listing exposes metadata only; public-download verifies the published record.
     if (request.method === "GET" && action === "public-list") {
       const { data, error } = await supabaseAdmin().from("pixel_forge_published_documents")
-        .select("drive_file_id,category,title,mime_type,size_bytes,tags,updated_at")
+        .select("drive_file_id,category,subcategory,title,mime_type,size_bytes,tags,updated_at")
         .eq("source", "google_drive").eq("published", true)
         .order("updated_at", { ascending: false });
       if (error) throw error;
@@ -263,7 +263,7 @@ Deno.serve(async (request) => {
     }
     if (request.method === "GET" && action === "published-list") {
       const { data, error } = await supabaseAdmin().from("pixel_forge_published_documents")
-        .select("drive_file_id,category,title,tags")
+        .select("drive_file_id,category,subcategory,title,tags")
         .eq("source", "google_drive").eq("owner_uid", uid).eq("published", true);
       if (error) throw error;
       return json({ documents: data ?? [] }, 200, request);
@@ -285,11 +285,15 @@ Deno.serve(async (request) => {
       const mimeType = typeof input.mimeType === "string" ? input.mimeType.slice(0, 160) : "application/octet-stream";
       const sizeBytes = Number(input.sizeBytes);
       const tags = normalizeTags(input.tags);
-      if (!allowedCategories.includes(category) || !title || !tags) return json({ error: "A valid category, title and up to 10 valid tags are required." }, 400, request);
+      const subcategory = typeof input.subcategory === "string" ? input.subcategory.trim().replace(/\s+/g, " ") : "";
+      if (!allowedCategories.includes(category) || !title || !tags ||
+          subcategory.length > 60 || (subcategory && !/^[\p{L}\p{N}][\p{L}\p{N} _&().'-]*$/u.test(subcategory))) {
+        return json({ error: "A valid category, title, optional section (up to 60 characters) and up to 10 valid tags are required." }, 400, request);
+      }
       const { error } = await db.from("pixel_forge_published_documents").upsert({
         source: "google_drive", owner_uid: uid, drive_file_id: fileId, storage_path: null, account_id: selectedAccountId,
         category, title, mime_type: mimeType, size_bytes: Number.isSafeInteger(sizeBytes) && sizeBytes > 0 ? sizeBytes : null,
-        tags, published: true, updated_at: new Date().toISOString()
+        tags, subcategory, published: true, updated_at: new Date().toISOString()
       }, { onConflict: "source,drive_file_id" });
       if (error) throw error;
       return json({ published: true }, 200, request);

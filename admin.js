@@ -34,6 +34,7 @@ const firebaseConfig = {
   const selectAllVaultFiles = document.getElementById("select-all-vault-files");
   const bulkSelectionCount = document.getElementById("bulk-selection-count");
   const bulkPublishCategory = document.getElementById("bulk-publish-category");
+  const bulkPublishSubcategory = document.getElementById("bulk-publish-subcategory");
   const bulkTagsInput = document.getElementById("bulk-tags-input");
   const bulkApplyTagsButton = document.getElementById("bulk-apply-tags");
   const bulkPublishButton = document.getElementById("bulk-publish");
@@ -84,7 +85,7 @@ let googleDriveAccounts = [];
   let currentFiles = [];
   let currentDriveFiles = [];
   let driveFilesLoaded = false;
-  const driveBulkToolbar=document.getElementById("drive-bulk-toolbar"), driveSelectAll=document.getElementById("drive-select-all"), driveSelectedCount=document.getElementById("drive-selected-count"), driveBulkCategory=document.getElementById("drive-bulk-category"), driveBulkTags=document.getElementById("drive-bulk-tags"), driveBulkPublish=document.getElementById("drive-bulk-publish"), driveBulkUnpublish=document.getElementById("drive-bulk-unpublish"), driveBulkDelete=document.getElementById("drive-bulk-delete");
+  const driveBulkToolbar=document.getElementById("drive-bulk-toolbar"), driveSelectAll=document.getElementById("drive-select-all"), driveSelectedCount=document.getElementById("drive-selected-count"), driveBulkCategory=document.getElementById("drive-bulk-category"), driveBulkSubcategory=document.getElementById("drive-bulk-subcategory"), driveBulkTags=document.getElementById("drive-bulk-tags"), driveBulkPublish=document.getElementById("drive-bulk-publish"), driveBulkUnpublish=document.getElementById("drive-bulk-unpublish"), driveBulkDelete=document.getElementById("drive-bulk-delete");
   const selectedDriveFileIds=new Set();
   function updateDriveBulkSelection(){const boxes=googleDriveFileList?Array.from(googleDriveFileList.querySelectorAll(".drive-file-select")):[], selected=boxes.filter(box=>selectedDriveFileIds.has(box.value)).length;if(driveBulkToolbar)driveBulkToolbar.hidden=!boxes.length;if(driveSelectedCount)driveSelectedCount.textContent=selected+" selected";if(driveSelectAll){driveSelectAll.checked=boxes.length>0&&selected===boxes.length;driveSelectAll.indeterminate=selected>0&&selected<boxes.length;}[driveBulkPublish,driveBulkUnpublish,driveBulkDelete].forEach(button=>{if(button)button.disabled=!selected;});}
   let currentUserUid = null;
@@ -561,10 +562,11 @@ function setDriveFilesStatus(message, isError = false) {
         const publishedInfo = publishedFiles.get(file.id), publishedCategory = publishedInfo && publishedInfo.category;
         if (publishedCategory) category.value = publishedCategory;
         const publish = document.createElement("button"); publish.type = "button"; publish.className = "publish-button"; publish.textContent = publishedCategory ? "Republish" : "Publish";
+        const subcategoryInput = document.createElement("input"); subcategoryInput.type = "text"; subcategoryInput.className = "publish-subcategory"; subcategoryInput.placeholder = "Section: Police / CTET / Bank"; subcategoryInput.maxLength = 60; subcategoryInput.setAttribute("aria-label", "Public section for " + (file.name || "Drive file")); subcategoryInput.value = publishedInfo && publishedInfo.subcategory ? publishedInfo.subcategory : "";
         const tagsInput = document.createElement("input"); tagsInput.type = "text"; tagsInput.className = "publish-tags"; tagsInput.placeholder = "Tags: CTET, UP Police"; tagsInput.maxLength = 320;
         tagsInput.setAttribute("aria-label", "Public search tags for " + (file.name || "Drive file"));
         tagsInput.value = publishedInfo && Array.isArray(publishedInfo.tags) ? publishedInfo.tags.join(", ") : "";
-        publish.addEventListener("click", () => publishGoogleDriveFile(file, category.value, tagsInput.value, publish));
+        publish.addEventListener("click", () => publishGoogleDriveFile(file, category.value, tagsInput.value, subcategoryInput.value, publish));
         const unpublish = document.createElement("button"); unpublish.type = "button"; unpublish.className = "unpublish-button"; unpublish.textContent = "Unpublish";
         unpublish.disabled = !publishedCategory; unpublish.title = publishedCategory ? "Remove from " + publishedCategory : "This file is not published";
         unpublish.addEventListener("click", () => unpublishGoogleDriveFile(file, category.value || publishedCategory, unpublish));
@@ -575,7 +577,7 @@ function setDriveFilesStatus(message, isError = false) {
         const remove = document.createElement("button"); remove.type = "button"; remove.className = "delete-button"; remove.textContent = "Delete";
         remove.addEventListener("click", () => deleteGoogleDriveFile(file, item, remove));
         remove.hidden = !currentPermissions.has("drive.delete");
-        actions.append(download, category, tagsInput, publish, unpublish, remove); item.append(selectWrap, info, actions); googleDriveFileList.append(item);
+        actions.append(download, category, subcategoryInput, tagsInput, publish, unpublish, remove); item.append(selectWrap, info, actions); googleDriveFileList.append(item);
       });
       updateDriveBulkSelection();
       setDriveFilesStatus(files.length + " file(s) from " + accounts.length + " account(s) loaded." + (accountErrors.length ? " Some accounts failed: " + accountErrors.join(" · ") : ""), accountErrors.length > 0);
@@ -589,14 +591,14 @@ function setDriveFilesStatus(message, isError = false) {
     if(action==="publish"&&(!currentPermissions.has("vault.publish")||!driveBulkCategory.value)){setDriveFilesStatus("Choose a category and ensure you have publish permission.",true);return;}
     if(action==="unpublish"&&!currentPermissions.has("vault.publish")){setDriveFilesStatus("Your account does not have publish permission.",true);return;}
     if(action==="delete"&&!currentPermissions.has("drive.delete")){setDriveFilesStatus("Your account does not have Drive delete permission.",true);return;}
-    const tags=normalizeDocumentTags(driveBulkTags?driveBulkTags.value:"");if(action==="publish"&&!tags){setDriveFilesStatus("Use up to 10 valid tags separated by commas.",true);return;}
+    const tags=normalizeDocumentTags(driveBulkTags?driveBulkTags.value:"");const subcategory=normalizeDocumentSection(driveBulkSubcategory?driveBulkSubcategory.value:"");if(action==="publish"&&!tags){setDriveFilesStatus("Use up to 10 valid tags separated by commas.",true);return;}if(action==="publish"&&subcategory===null){setDriveFilesStatus("Section must be 1–60 characters and use letters, numbers, spaces, hyphens or underscores.",true);return;}
     if(!window.confirm(action+" "+selected.length+" selected Google Drive file(s)?"))return;
     [driveBulkPublish,driveBulkUnpublish,driveBulkDelete].forEach(button=>{if(button)button.disabled=true;});let succeeded=0;const failures=[];
-    for(const file of selected){try{let response;if(action==="publish"){if(!ALLOWED_TYPES.has(file.mimeType))throw new Error("Unsupported file type");response=await googleDriveRequest("publish",{accountId:file.driveAccountId,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileId:file.id,category:driveBulkCategory.value,title:file.name||"Drive document",mimeType:file.mimeType||"application/octet-stream",sizeBytes:Number(file.size||0)||null,tags})});}else if(action==="unpublish"){response=await googleDriveRequest("unpublish",{accountId:file.driveAccountId,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileId:file.id})});}else{response=await googleDriveRequest("delete",{accountId:file.driveAccountId,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:file.id})});}const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Action failed");succeeded++;selectedDriveFileIds.delete(file.selectionKey);}catch(error){failures.push((file.name||file.id)+": "+(error.message||"Failed"));}}
+    for(const file of selected){try{let response;if(action==="publish"){if(!ALLOWED_TYPES.has(file.mimeType))throw new Error("Unsupported file type");response=await googleDriveRequest("publish",{accountId:file.driveAccountId,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileId:file.id,category:driveBulkCategory.value,title:file.name||"Drive document",mimeType:file.mimeType||"application/octet-stream",sizeBytes:Number(file.size||0)||null,tags,subcategory})});}else if(action==="unpublish"){response=await googleDriveRequest("unpublish",{accountId:file.driveAccountId,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileId:file.id})});}else{response=await googleDriveRequest("delete",{accountId:file.driveAccountId,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:file.id})});}const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Action failed");succeeded++;selectedDriveFileIds.delete(file.selectionKey);}catch(error){failures.push((file.name||file.id)+": "+(error.message||"Failed"));}}
     await loadGoogleDriveFiles();setDriveFilesStatus("Bulk "+action+": "+succeeded+"/"+selected.length+" succeeded."+(failures.length?" Failures: "+failures.slice(0,3).join("; "):""),failures.length>0);
   }
   if(driveBulkPublish)driveBulkPublish.addEventListener("click",()=>runDriveBulkAction("publish"));if(driveBulkUnpublish)driveBulkUnpublish.addEventListener("click",()=>runDriveBulkAction("unpublish"));if(driveBulkDelete)driveBulkDelete.addEventListener("click",()=>runDriveBulkAction("delete"));
-  async function publishGoogleDriveFile(file, category, tagsText, button) {
+  async function publishGoogleDriveFile(file, category, tagsText, subcategoryText, button) {
     if (!currentPermissions.has("vault.publish")) {
       setDriveFilesStatus("Your role cannot publish documents.", true);
       return;
@@ -606,8 +608,10 @@ function setDriveFilesStatus(message, isError = false) {
       return;
     }
     const tags = normalizeDocumentTags(tagsText);
+    const subcategory = normalizeDocumentSection(subcategoryText);
     if (!tags) { setDriveFilesStatus("Use up to 10 tags, each 1–32 characters, separated by commas.", true); return; }
-    if (!window.confirm("Publish " + (file.name || "this Drive file") + " publicly in " + category.replace(/-/g, " ") + "? Anyone with the public library link can access it.")) return;
+    if (subcategory === null) { setDriveFilesStatus("Section must be 1–60 characters and use letters, numbers, spaces, hyphens or underscores.", true); return; }
+    if (!window.confirm("Publish " + (file.name || "this Drive file") + " publicly in " + category.replace(/-/g, " ") + (subcategory ? " / " + subcategory : "") + "? Anyone with the public library link can access it.")) return;
     button.disabled = true;
     try {
       setDriveFilesStatus("Publishing Drive reference…");
@@ -620,7 +624,8 @@ function setDriveFilesStatus(message, isError = false) {
           title: file.name || "Drive document",
           mimeType: file.mimeType || "application/octet-stream",
           sizeBytes: Number(file.size || 0) || null,
-          tags
+          tags,
+          subcategory
         })
       });
       const payload = await response.json();
@@ -824,6 +829,12 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
     }
   }
 
+  function normalizeDocumentSection(value) {
+    const section = String(value || "").trim().replace(/\s+/g, " ");
+    if (!section) return "";
+    return section.length <= 60 && /^[\p{L}\p{N}][\p{L}\p{N} _&().'-]*$/u.test(section) ? section : null;
+  }
+
   function normalizeDocumentTags(value) {
     const tags = String(value || "").split(",").map(tag => tag.trim().replace(/\s+/g, " ")).filter(Boolean);
     const normalized = [];
@@ -1009,18 +1020,22 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
     if (!supabaseClient || !currentUserUid || !currentPermissions.has("vault.read")) return published;
     const results = await Promise.all(PUBLIC_CATEGORIES.map(async category => {
       const files = await listAllStorageFiles(PUBLIC_BUCKET, category);
-      return files.map(file => ({ name: file.name, category }));
+      return files.map(file => ({
+        name: file.name, category,
+        subcategory: file.user_metadata?.subcategory || file.metadata?.subcategory || "",
+        tags: Array.isArray(file.user_metadata?.tags) ? file.user_metadata.tags : (Array.isArray(file.metadata?.tags) ? file.metadata.tags : [])
+      }));
     }));
     results.flat().forEach(file => {
       if (file.name.startsWith(currentUserUid + "-")) {
-        published.set(file.name.slice(currentUserUid.length + 1), { category: file.category, tags: [] });
+        published.set(file.name.slice(currentUserUid.length + 1), { category: file.category, subcategory: file.subcategory || "", tags: file.tags || [] });
       }
     });
     const driveResponse = await googleDriveRequest("published-list");
     const drivePayload = await driveResponse.json();
     if (!driveResponse.ok) throw new Error(drivePayload.error || "Could not load published Drive files.");
     (drivePayload.documents || []).forEach(item => {
-      if (item.drive_file_id) published.set(item.drive_file_id, { category: item.category, tags: Array.isArray(item.tags) ? item.tags : [] });
+      if (item.drive_file_id) published.set(item.drive_file_id, { category: item.category, subcategory: item.subcategory || "", tags: Array.isArray(item.tags) ? item.tags : [] });
     });
     return published;
   }
@@ -1097,6 +1112,13 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
           const publishedCategory = publishedInfo && publishedInfo.category;
           li.dataset.publishedCategory = publishedCategory || "";
           if (publishedCategory) category.value = publishedCategory;
+          const subcategoryInput = document.createElement("input");
+          subcategoryInput.type = "text";
+          subcategoryInput.className = "publish-subcategory";
+          subcategoryInput.maxLength = 60;
+          subcategoryInput.placeholder = "Section: Police / CTET / Bank";
+          subcategoryInput.setAttribute("aria-label", "Public section for " + item.name);
+          subcategoryInput.value = publishedInfo && publishedInfo.subcategory ? publishedInfo.subcategory : "";
           const tagsInput = document.createElement("input");
           tagsInput.type = "text";
           tagsInput.className = "publish-tags";
@@ -1115,7 +1137,7 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
           publish.type = "button";
           publish.className = "publish-button";
           publish.textContent = publishedCategory ? "Republish" : "Publish";
-          publish.addEventListener("click", () => publishFile(path, item.name, category.value, tagsInput.value, publish));
+          publish.addEventListener("click", () => publishFile(path, item.name, category.value, subcategoryInput.value, tagsInput.value, publish));
           const remove = document.createElement("button");
           remove.type = "button";
           remove.className = "delete-button";
@@ -1136,7 +1158,7 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
             currentPermissions.has("vault.write") || currentPermissions.has("vault.publish") ||
             currentPermissions.has("vault.delete")
           );
-          actions.append(selectionLabel, download, category, tagsInput, saveTags, publish, unpublish, remove);
+          actions.append(selectionLabel, download, category, subcategoryInput, tagsInput, saveTags, publish, unpublish, remove);
           li.append(info, actions);
           fileList.append(li);
         });
@@ -1211,9 +1233,11 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
   async function publishSelectedVaultFiles() {
     const rows = getSelectedVaultRows();
     const category = bulkPublishCategory?.value || "";
+    const subcategory = normalizeDocumentSection(bulkPublishSubcategory?.value || "");
     if (!rows.length) return;
     if (!currentPermissions.has("vault.publish")) { setVaultStatus("Your account cannot publish documents.", true); return; }
     if (!PUBLIC_CATEGORIES.includes(category)) { setVaultStatus("Choose a category for bulk publishing.", true); return; }
+    if (subcategory === null) { setVaultStatus("Section must be 1–60 characters and use letters, numbers, spaces, hyphens or underscores.", true); return; }
     const prepared = rows.map(row => ({ row, tags: normalizeDocumentTags(row.querySelector(".publish-tags")?.value || "") }));
     const invalid = prepared.find(item => !item.tags);
     if (invalid) { setVaultStatus("Invalid tags for " + invalid.row.dataset.fileName + ". Use up to 10 valid tags.", true); return; }
@@ -1231,7 +1255,7 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
           const { error: uploadError } = await supabaseClient.storage.from(PUBLIC_BUCKET).upload(publicPath, data, {
             cacheControl: "60",
             contentType: data.type || "application/octet-stream",
-            metadata: { tags: item.tags },
+            metadata: { tags: item.tags, subcategory },
             upsert: true
           });
           if (uploadError) throw uploadError;
@@ -1338,14 +1362,16 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
     finally { button.disabled = false; }
   }
 
-  async function publishFile(privatePath, fileName, category, tagsText, button) {
+  async function publishFile(privatePath, fileName, category, subcategoryText, tagsText, button) {
     if (!category || !PUBLIC_CATEGORIES.includes(category)) {
       setVaultStatus("Choose a public category before publishing.", true);
       return;
     }
     const tags = normalizeDocumentTags(tagsText);
+    const subcategory = normalizeDocumentSection(subcategoryText);
     if (!tags) { setVaultStatus("Use up to 10 tags, each 1–32 characters, separated by commas.", true); return; }
-    if (!window.confirm("Publish this file publicly in " + category.replace(/-/g, " ") + "? Anyone with the public library link will be able to access it.")) return;
+    if (subcategory === null) { setVaultStatus("Section must be 1–60 characters and use letters, numbers, spaces, hyphens or underscores.", true); return; }
+    if (!window.confirm("Publish this file publicly in " + category.replace(/-/g, " ") + (subcategory ? " / " + subcategory : "") + "? Anyone with the public library link will be able to access it.")) return;
     button.disabled = true;
     try {
       const { data: downloaded, error: downloadError } = await supabaseClient.storage.from(BUCKET).download(privatePath);
@@ -1354,7 +1380,7 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
       const { error: uploadError } = await supabaseClient.storage.from(PUBLIC_BUCKET).upload(publicPath, downloaded, {
         cacheControl: "60",
         contentType: downloaded.type || "application/octet-stream",
-        metadata: { tags },
+        metadata: { tags, subcategory },
         upsert: true
       });
       if (uploadError) throw uploadError;

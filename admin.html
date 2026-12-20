@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#101d49">
   <meta name="robots" content="noindex, nofollow">
   <title>PixelForge Admin</title>
-  <link rel="stylesheet" href="admin.css?v=mock-tests-admin-2">
+  <link rel="stylesheet" href="admin.css?v=library-sections-1">
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js" defer></script>
   <script src="vault-storage-utils.js" defer></script>
-  <script src="admin.js?v=mock-tests-admin-2" defer></script>
+  <script src="admin.js?v=library-sections-1" defer></script>
 </head>
 <body>
   <main class="admin-shell">
@@ -143,6 +143,7 @@
                   <select id="bulk-publish-category" aria-label="Category for bulk publish">
                     <option value="">Publish category</option>
                   </select>
+                  <input id="bulk-publish-subcategory" type="text" maxlength="60" placeholder="Section: Police / CTET / Bank" aria-label="Section for bulk-published documents">
                   <input id="bulk-tags-input" type="text" maxlength="320" placeholder="Same private tags for selected documents" aria-label="Tags to apply to selected documents">
                   <button id="bulk-apply-tags" type="button">Apply same tags</button>
                   <button id="bulk-publish" type="button">Publish selected</button>
@@ -263,6 +264,7 @@
                 <div class="bulk-actions-heading"><label><input id="drive-select-all" type="checkbox"> Select all Drive files</label><span id="drive-selected-count">0 selected</span></div>
                 <div class="bulk-actions-controls">
                   <select id="drive-bulk-category" aria-label="Category for selected Drive files"><option value="">Publish category</option></select>
+                  <input id="drive-bulk-subcategory" type="text" maxlength="60" placeholder="Section: Police / CTET / Bank" aria-label="Section for selected Drive files">
                   <input id="drive-bulk-tags" type="text" maxlength="320" placeholder="Apply same tags to selected files" aria-label="Common tags for selected Drive files">
                   <button id="drive-bulk-publish" type="button">Publish selected</button>
                   <button id="drive-bulk-unpublish" type="button">Unpublish selected</button>

@@ -44,3 +44,11 @@
 .library-search-active #library-personal-toolbar[hidden],
 .library-search-active #library-view-hint[hidden]{display:none!important}
 #documents-heading{scroll-margin-top:24px}
+
+
+/* Category selection is required before the public document list is populated. */
+.library-category-picker,.library-subcategory-picker{display:flex;align-items:center;gap:12px;max-width:760px;margin:0 auto 18px}
+.library-category-picker label,.library-subcategory-picker label{font-size:.85rem;font-weight:800;color:#34456f;min-width:145px}
+.library-category-picker select,.library-subcategory-picker select{min-height:44px;flex:1;min-width:0;padding:0 12px;border:1px solid #dbe1ed;border-radius:9px;background:#fff;color:#293754;font:inherit}
+.library-subcategory-picker[hidden]{display:none}
+@media(max-width:520px){.library-category-picker,.library-subcategory-picker{align-items:stretch;flex-direction:column;gap:7px}.library-category-picker select,.library-subcategory-picker select{width:100%}}
