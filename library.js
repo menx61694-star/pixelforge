@@ -24,7 +24,7 @@
   const description = document.getElementById("library-description");
   const heading = document.getElementById("documents-heading");
   const search = document.getElementById("library-search-input");
-  const searchButton = search.closest(".library-search")?.querySelector("button");
+  const searchButton = document.getElementById("library-search-button");
   const categoryFilter = document.getElementById("library-category-filter");
   const typeFilter = document.getElementById("library-type-filter");
   const subcategoryPicker = document.getElementById("library-subcategory-picker");
@@ -41,7 +41,7 @@
   const grid = document.getElementById("document-grid");
   const count = document.getElementById("library-count");
   const cards = document.getElementById("category-grid");
-  const categoryHeading = cards?.previousElementSibling;
+  const categoryHeading = document.querySelector(".library-category-heading");
   const viewToolbar = document.getElementById("library-personal-toolbar");
   const viewHint = document.getElementById("library-view-hint");
   const FAVORITES_KEY = "pixelforge-library-favorites-v1";
@@ -68,24 +68,37 @@
     description.textContent = active.desc;
     heading.textContent = active.name;
   }
+  function updateCategoryCards() {
+    const selected = categoryFilter ? categoryFilter.value : "";
+    cards?.querySelectorAll("[data-category-slug]").forEach(card => {
+      const isActive = card.dataset.categorySlug === selected;
+      card.classList.toggle("active", isActive);
+      card.setAttribute("aria-pressed", String(isActive));
+    });
+  }
   categories.forEach(item => {
-    const a = document.createElement("a");
-    a.className = "category-card" + (item.slug === categorySlug ? " active" : "");
-    a.href = item.slug + ".html";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "category-card";
+    button.dataset.categorySlug = item.slug;
+    button.setAttribute("aria-pressed", "false");
     const strong = document.createElement("strong");
     strong.textContent = item.name;
     const span = document.createElement("span");
     span.textContent = item.desc;
-    a.append(strong, span);
-    cards.append(a);
+    button.append(strong, span);
+    button.addEventListener("click", () => {
+      if (!categoryFilter || categoryFilter.value === item.slug) return;
+      categoryFilter.value = item.slug;
+      categoryFilter.dispatchEvent(new Event("change", { bubbles: true }));
+      updateCategoryCards();
+    });
+    cards?.append(button);
   });
+  updateCategoryCards();
   function syncSearchLayout() {
     const searching = Boolean(search.value.trim());
     root.classList.toggle("library-search-active", searching);
-    if (categoryHeading) categoryHeading.hidden = searching;
-    if (cards) cards.hidden = searching;
-    if (viewToolbar) viewToolbar.hidden = searching;
-    if (viewHint) viewHint.hidden = searching;
     const selected = categories.find(item => item.slug === (categoryFilter ? categoryFilter.value : "")) || active;
     heading.textContent = searching ? "Search results" : (selected ? selected.name : "Published documents");
     heading.setAttribute("aria-live", "polite");
@@ -278,6 +291,7 @@
       if (searchHint) searchHint.hidden = false;
     }
     if (categoryFilter && active && !categoryFilter.value) categoryFilter.value = active.slug;
+    updateCategoryCards();
   }
 
   async function load() {
@@ -396,6 +410,7 @@
     else url.searchParams.delete("category");
     window.history.replaceState({}, "", url.toString());
     state.documents = [];
+    updateCategoryCards();
     load();
   });
   subcategoryFilter?.addEventListener("change", () => { state.visibleLimit = state.searchConfig.maxResults; render(); });
