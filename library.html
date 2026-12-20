@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="library.css">
   <script src="maintenance-mode.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="library.js" defer></script>
+  <script src="library.js?v=category-sections-1" defer></script>
   <script src="seo.js" defer></script>
 <script src="nav-tools.js" defer></script><script src="nav-responsive.js" defer></script></head>
 <body>
@@ -28,13 +28,27 @@
     </section>
     <section class="library-wrap">
       <label class="library-search" for="library-search-input"><input id="library-search-input" type="search" placeholder="Search published documents…" autocomplete="off"><button type="button" onclick="document.getElementById('library-search-input').focus()">Search</button></label>
+      <div class="library-category-picker">
+        <label for="library-category-filter">Choose a document category</label>
+        <select id="library-category-filter">
+          <option value="">Choose category to view documents</option>
+          <option value="pdf-documents">PDF Documents</option>
+          <option value="study-notes">Study Notes</option>
+          <option value="books-resources">Books & Resources</option>
+          <option value="other-documents">Other Documents</option>
+          <option value="exam-materials">Exam Materials</option>
+          <option value="technology-guides">Technology Guides</option>
+        </select>
+      </div>
       <div class="library-search-filters" id="library-search-filters" hidden>
-        <label for="library-category-filter">Category</label>
-        <select id="library-category-filter"><option value="all">All categories</option><option value="pdf-documents">PDF Documents</option><option value="study-notes">Study Notes</option><option value="books-resources">Books & Resources</option><option value="other-documents">Other Documents</option><option value="exam-materials">Exam Materials</option><option value="technology-guides">Technology Guides</option></select>
         <label for="library-type-filter">File type</label>
         <select id="library-type-filter"><option value="all">Any type</option><option value="pdf">PDF</option><option value="image">Images</option><option value="other">Other files</option></select>
       </div>
-      <p class="library-search-hint" id="library-search-hint" hidden>Search across document titles, categories and tags. Try a related keyword if you do not find a match.</p>
+      <div class="library-subcategory-picker" id="library-subcategory-picker" hidden>
+        <label for="library-subcategory-filter">Section</label>
+        <select id="library-subcategory-filter"><option value="">All sections</option></select>
+      </div>
+      <p class="library-search-hint" id="library-search-hint" hidden>Search across document titles, categories, sections and tags. Try a related keyword if you do not find a match.</p>
       <div class="library-personal-toolbar" id="library-personal-toolbar" aria-label="Document collections">
         <button type="button" class="library-view-button active" data-library-view="all" aria-pressed="true">All documents</button>
         <button type="button" class="library-view-button" data-library-view="favorites" aria-pressed="false">★ Favorites</button>
