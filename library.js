@@ -86,7 +86,7 @@
     if (cards) cards.hidden = searching;
     if (viewToolbar) viewToolbar.hidden = searching;
     if (viewHint) viewHint.hidden = searching;
-    const selected = categories.find(item => item.slug === (categoryFilter ? categoryFilter.value : ""));
+    const selected = categories.find(item => item.slug === (categoryFilter ? categoryFilter.value : "")) || active;
     heading.textContent = searching ? "Search results" : (selected ? selected.name : "Published documents");
     heading.setAttribute("aria-live", "polite");
   }
