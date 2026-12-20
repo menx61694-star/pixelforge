@@ -717,8 +717,12 @@ test("public document library requires a main category and filters admin-defined
   const adminJs = read("admin.js");
   const driveFiles = read("supabase/functions/google-drive-files/index.ts");
   const migration = read("supabase/phase-19-document-sections.sql");
+  const libraryCss = read("library.css");
+  const adminCss = read("admin.css");
   assert.match(libraryHtml, /Choose category to view documents/);
   assert.match(libraryHtml, /id="library-subcategory-filter"/);
+  assert.match(libraryCss, /library-category-picker/);
+  assert.match(adminCss, /publish-subcategory/);
   assert.match(libraryJs, /Choose a category above to view only the documents/);
   assert.match(libraryJs, /doc\.subcategory/);
   assert.match(libraryJs, /updateSubcategoryOptions/);
