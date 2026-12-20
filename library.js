@@ -316,7 +316,7 @@
           const bytes = Number(file.metadata && file.metadata.size || 0);
           const size = bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
           const ext = (file.name.split(".").pop() || "FILE").slice(0, 4);
-          const customMetadata = file.user_metadata || file.metadata || {};
+          const customMetadata = Object.assign({}, file.metadata || {}, file.user_metadata || {});
           return { title: niceName(file.name), category: category.name, categorySlug: category.slug, subcategory: typeof customMetadata.subcategory === "string" ? customMetadata.subcategory : "", url: publicData.publicUrl, size, ext, source: "supabase", resourceId: path, addedAt: file.created_at || file.updated_at || "", updatedAt: file.updated_at || "", tags: Array.isArray(customMetadata.tags) ? customMetadata.tags : [] };
         });
       }));
