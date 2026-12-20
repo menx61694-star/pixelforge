@@ -27,6 +27,8 @@
   const searchButton = search.closest(".library-search")?.querySelector("button");
   const categoryFilter = document.getElementById("library-category-filter");
   const typeFilter = document.getElementById("library-type-filter");
+  const subcategoryPicker = document.getElementById("library-subcategory-picker");
+  const subcategoryFilter = document.getElementById("library-subcategory-filter");
   const searchFilters = document.getElementById("library-search-filters");
   const searchHint = document.getElementById("library-search-hint");
   const loadMoreButton = document.getElementById("library-load-more");
@@ -59,7 +61,7 @@
   const state = { documents: [], loading: false, view: "all", favorites: readLocalList(FAVORITES_KEY), recent: readLocalList(RECENT_KEY), searchConfig: { enabled: true, smartEnabled: true, filtersEnabled: true, maxResults: 30, placeholder: "Search documents, notes and guides…", pdfPreviewEnabled: true }, visibleLimit: 30, pdfPreviewEnabled: true };
   const params = new URLSearchParams(window.location.search);
   search.value = params.get("q") || "";
-  if (categoryFilter) categoryFilter.value = params.get("category") || categorySlug;
+  if (categoryFilter) categoryFilter.value = params.get("category") || (active ? active.slug : "");
   if (typeFilter) typeFilter.value = params.get("type") || "all";
   if (active) {
     title.textContent = active.name;
@@ -84,7 +86,8 @@
     if (cards) cards.hidden = searching;
     if (viewToolbar) viewToolbar.hidden = searching;
     if (viewHint) viewHint.hidden = searching;
-    heading.textContent = searching ? "Search results" : (active ? active.name : "Published documents");
+    const selected = categories.find(item => item.slug === (categoryFilter ? categoryFilter.value : ""));
+    heading.textContent = searching ? "Search results" : (selected ? selected.name : "Published documents");
     heading.setAttribute("aria-live", "polite");
   }
   function showState(message, isError = false) {
@@ -112,15 +115,16 @@
   function searchScore(doc, query) {
     if (!query) return 0;
     const title = doc.title.toLowerCase(), category = doc.category.toLowerCase(), ext = doc.ext.toLowerCase();
+    const subcategory = String(doc.subcategory || "").toLowerCase();
     const tags = (Array.isArray(doc.tags) ? doc.tags : []).join(" ").toLowerCase();
-    const full = title + " " + category + " " + ext + " " + tags;
+    const full = title + " " + category + " " + subcategory + " " + ext + " " + tags;
     if (full.includes(query)) return title.includes(query) ? 100 : 70;
     if (!state.searchConfig.smartEnabled) return -1;
     const tokens = query.split(/\s+/).filter(Boolean);
     let score = 0;
     for (const token of tokens) {
       if (title.includes(token)) score += 20;
-      else if (category.includes(token) || ext.includes(token)) score += 12;
+      else if (category.includes(token) || subcategory.includes(token) || ext.includes(token)) score += 12;
       else if (tags.split(/\s+/).some(tag => tag.includes(token))) score += 30;
       else {
         const candidates = title.split(/[^a-z0-9]+/).concat(category.split(/[^a-z0-9]+/));
@@ -133,13 +137,19 @@
   function render() {
     const q = search.value.trim().toLowerCase();
     syncSearchLayout();
-    const selectedCategory = categoryFilter && !categoryFilter.disabled ? categoryFilter.value : (active ? active.slug : "all");
+    const selectedCategory = categoryFilter ? categoryFilter.value : (active ? active.slug : "");
     const selectedType = typeFilter ? typeFilter.value : "all";
+    const selectedSubcategory = subcategoryFilter ? subcategoryFilter.value : "";
     const recentIds = new Set(state.recent.map(item => typeof item === "string" ? item : item?.id).filter(Boolean));
     const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    if (!selectedCategory) {
+      if (loadMoreButton) loadMoreButton.hidden = true;
+      return showState("Choose a category above to view only the documents published in that category.");
+    }
     const ranked = state.documents.map(doc => ({ doc, score: searchScore(doc, q) }))
       .filter(item => item.score >= 0)
-      .filter(({ doc }) => selectedCategory === "all" || doc.categorySlug === selectedCategory)
+      .filter(({ doc }) => doc.categorySlug === selectedCategory)
+      .filter(({ doc }) => !selectedSubcategory || String(doc.subcategory || "").toLowerCase() === selectedSubcategory.toLowerCase())
       .filter(({ doc }) => state.view === "all" ||
         (state.view === "favorites" && state.favorites.includes(documentKey(doc))) ||
         (state.view === "recent" && recentIds.has(documentKey(doc))) ||
@@ -167,7 +177,7 @@
       const card = document.createElement("article"); card.className = "document-card";
       const icon = document.createElement("span"); icon.className = "document-icon"; icon.textContent = doc.ext.toUpperCase();
       const h3 = document.createElement("h3"); h3.textContent = doc.title;
-      const p = document.createElement("p"); p.textContent = doc.category + " · " + doc.size + (doc.source === "google_drive" ? " · Google Drive" : " · PixelForge Storage");
+      const p = document.createElement("p"); p.textContent = doc.category + (doc.subcategory ? " · " + doc.subcategory : "") + " · " + doc.size + (doc.source === "google_drive" ? " · Google Drive" : " · PixelForge Storage");
       const favoriteButton = document.createElement("button");
       favoriteButton.type = "button";
       favoriteButton.className = "document-favorite-button";
@@ -229,6 +239,20 @@
     });
     if (loadMoreButton) loadMoreButton.hidden = docs.length <= state.visibleLimit;
   }
+  function updateSubcategoryOptions() {
+    if (!subcategoryFilter || !subcategoryPicker) return;
+    const selectedCategory = categoryFilter ? categoryFilter.value : "";
+    const values = [...new Set(state.documents
+      .filter(doc => doc.categorySlug === selectedCategory && String(doc.subcategory || "").trim())
+      .map(doc => String(doc.subcategory).trim()))].sort((a, b) => a.localeCompare(b));
+    const previous = subcategoryFilter.value;
+    subcategoryFilter.replaceChildren();
+    const all = document.createElement("option"); all.value = ""; all.textContent = "All sections"; subcategoryFilter.append(all);
+    values.forEach(value => { const option = document.createElement("option"); option.value = value; option.textContent = value; subcategoryFilter.append(option); });
+    subcategoryPicker.hidden = values.length === 0;
+    subcategoryFilter.value = values.includes(previous) ? previous : "";
+  }
+
   async function loadSearchConfig() {
     try {
       const response = await fetch(SUPABASE_URL + "/functions/v1/site-settings?action=public-content", { headers: { "apikey": SUPABASE_PUBLISHABLE_KEY }, credentials: "omit" });
@@ -253,7 +277,7 @@
       if (searchFilters) searchFilters.hidden = !state.searchConfig.filtersEnabled;
       if (searchHint) searchHint.hidden = false;
     }
-    if (categoryFilter && active) { categoryFilter.value = active.slug; categoryFilter.disabled = true; }
+    if (categoryFilter && active && !categoryFilter.value) categoryFilter.value = active.slug;
   }
 
   async function load() {
@@ -264,7 +288,18 @@
       return showState("The document library service could not load. Please refresh later.", true);
     }
     const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-    const selected = active ? [active] : categories;
+    const selectedSlug = categoryFilter ? categoryFilter.value : (active ? active.slug : "");
+    if (!selectedSlug) {
+      state.documents = [];
+      updateSubcategoryOptions();
+      await configPromise;
+      return showState("Choose a category above to view its published documents. PDFs from other categories will stay hidden.");
+    }
+    const selected = categories.filter(category => category.slug === selectedSlug);
+    if (!selected.length) {
+      await configPromise;
+      return showState("Choose a valid document category.", true);
+    }
     try {
       showState("Loading published documents…");
 
@@ -281,7 +316,8 @@
           const bytes = Number(file.metadata && file.metadata.size || 0);
           const size = bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
           const ext = (file.name.split(".").pop() || "FILE").slice(0, 4);
-          return { title: niceName(file.name), category: category.name, categorySlug: category.slug, url: publicData.publicUrl, size, ext, source: "supabase", resourceId: path, addedAt: file.created_at || file.updated_at || "", updatedAt: file.updated_at || "", tags: Array.isArray(file.metadata?.tags) ? file.metadata.tags : [] };
+          const customMetadata = file.user_metadata || file.metadata || {};
+          return { title: niceName(file.name), category: category.name, categorySlug: category.slug, subcategory: typeof customMetadata.subcategory === "string" ? customMetadata.subcategory : "", url: publicData.publicUrl, size, ext, source: "supabase", resourceId: path, addedAt: file.created_at || file.updated_at || "", updatedAt: file.updated_at || "", tags: Array.isArray(customMetadata.tags) ? customMetadata.tags : [] };
         });
       }));
 
@@ -303,6 +339,7 @@
               resourceId: doc.drive_file_id,
               addedAt: doc.updated_at || "",
               updatedAt: doc.updated_at || "",
+              subcategory: typeof doc.subcategory === "string" ? doc.subcategory : "",
               tags: Array.isArray(doc.tags) ? doc.tags : []
             }));
         } catch (driveError) {
@@ -314,6 +351,10 @@
       const [results, driveDocs] = await Promise.all([storagePromise, drivePromise]);
       await configPromise;
       state.documents = results.flat().concat(driveDocs);
+      updateSubcategoryOptions();
+      const selectedCategoryName = categories.find(category => category.slug === selectedSlug)?.name || "Published documents";
+      if (heading) heading.textContent = selectedCategoryName;
+      if (viewHint) viewHint.textContent = "Showing resources in " + selectedCategoryName + ".";
       render();
     } catch (error) {
       await configPromise;
@@ -347,7 +388,17 @@
   search.addEventListener("keydown", event => {
     if (event.key === "Enter") { event.preventDefault(); submitSearch(); }
   });
-  categoryFilter?.addEventListener("change", () => { state.visibleLimit = state.searchConfig.maxResults; render(); });
+  categoryFilter?.addEventListener("change", () => {
+    state.visibleLimit = state.searchConfig.maxResults;
+    if (subcategoryFilter) subcategoryFilter.value = "";
+    const url = new URL(window.location.href);
+    if (categoryFilter.value) url.searchParams.set("category", categoryFilter.value);
+    else url.searchParams.delete("category");
+    window.history.replaceState({}, "", url.toString());
+    state.documents = [];
+    load();
+  });
+  subcategoryFilter?.addEventListener("change", () => { state.visibleLimit = state.searchConfig.maxResults; render(); });
   typeFilter?.addEventListener("change", () => { state.visibleLimit = state.searchConfig.maxResults; render(); });
   loadMoreButton?.addEventListener("click", () => { state.visibleLimit += state.searchConfig.maxResults; render(); });
   load();
