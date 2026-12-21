@@ -607,7 +607,7 @@ function setDriveFilesStatus(message, isError = false) {
     const tags=normalizeDocumentTags(driveBulkTags?driveBulkTags.value:"");const subcategory=normalizeDocumentSection(driveBulkSubcategory?driveBulkSubcategory.value:"");if(action==="publish"&&!tags){setDriveFilesStatus("Use up to 10 valid tags separated by commas.",true);return;}if(action==="publish"&&subcategory===null){setDriveFilesStatus("Section must be 1–60 characters and use letters, numbers, spaces, hyphens or underscores.",true);return;}
     if(!window.confirm(action+" "+selected.length+" selected Google Drive file(s)?"))return;
     [driveBulkPublish,driveBulkUnpublish,driveBulkDelete].forEach(button=>{if(button)button.disabled=true;});let succeeded=0;const failures=[];
-    for(const file of selected){try{let response;if(action==="publish"){if(!ALLOWED_TYPES.has(file.mimeType))throw new Error("Unsupported file type");response=await googleDriveRequest("publish",{accountId:file.driveAccountId,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileId:file.id,category:driveBulkCategory.value,title:file.name||"Drive document",mimeType:file.mimeType||"application/octet-stream",sizeBytes:Number(file.size||0)||null,tags,subcategory})});}else if(action==="unpublish"){response=await googleDriveRequest("unpublish",{accountId:file.driveAccountId,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileId:file.id})});}else{response=await googleDriveRequest("delete",{accountId:file.driveAccountId,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:file.id})});}const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Action failed");succeeded++;selectedDriveFileIds.delete(file.selectionKey);}catch(error){failures.push((file.name||file.id)+": "+(error.message||"Failed"));}}
+    for(const file of selected){try{let response;if(action==="publish"){if(!ALLOWED_TYPES.has(file.mimeType))throw new Error("Unsupported file type");response=await googleDriveRequest("publish",{accountId:file.driveAccountId,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileId:file.id,category:driveBulkCategory.value,title:file.name||"Drive document",mimeType:file.mimeType||"application/octet-stream",sizeBytes:Number(file.size||0)||null,tags,subcategory})});}else if(action==="unpublish"){response=await googleDriveRequest("unpublish",{accountId:file.driveAccountId,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileId:file.id})});}else{response=await googleDriveRequest("delete",{accountId:file.driveAccountId,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:file.id})});}const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error([payload.error,payload.details].filter(Boolean).join(": ")||"Action failed");succeeded++;if(action==="delete"&&payload.registryCleaned===false)failures.push((file.name||file.id)+": Drive file deleted, but public-library cleanup needs attention.");selectedDriveFileIds.delete(file.selectionKey);}catch(error){failures.push((file.name||file.id)+": "+(error.message||"Failed"));}}
     await loadGoogleDriveFiles();setDriveFilesStatus("Bulk "+action+": "+succeeded+"/"+selected.length+" succeeded."+(failures.length?" Failures: "+failures.slice(0,3).join("; "):""),failures.length>0);
   }
   if(driveBulkPublish)driveBulkPublish.addEventListener("click",()=>runDriveBulkAction("publish"));if(driveBulkUnpublish)driveBulkUnpublish.addEventListener("click",()=>runDriveBulkAction("unpublish"));if(driveBulkDelete)driveBulkDelete.addEventListener("click",()=>runDriveBulkAction("delete"));
@@ -710,10 +710,12 @@ function setDriveFilesStatus(message, isError = false) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: file.id })
       });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "Delete failed.");
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error([payload.error, payload.details].filter(Boolean).join(": ") || "Delete failed.");
       item.remove();
-      setDriveFilesStatus("Deleted " + (file.name || "file") + " from Google Drive.");
+      setDriveFilesStatus(payload.registryCleaned === false
+        ? "Deleted " + (file.name || "file") + " from Google Drive. Warning: " + (payload.warning || "Public-library cleanup needs attention.")
+        : "Deleted " + (file.name || "file") + " from Google Drive.");
     } catch (error) {
       setDriveFilesStatus(error.message || "Google Drive delete failed.", true);
       button.disabled = false;
