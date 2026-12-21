@@ -517,7 +517,7 @@ function setDriveFilesStatus(message, isError = false) {
         ? googleDriveAccounts.filter(account => account.connected)
         : googleDriveAccounts.filter(account => account.id === selectedDriveAccountId && account.connected);
       const results = await Promise.all(accounts.map(async account => {
-        const response = await googleDriveRequest("list", { accountId: account.id });
+        const response = await googleDriveRequest("list", { accountId: account.id, query: { scope: "admin-uploaded" } });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) return { files: [], error: (account.email || account.name || account.id) + ": " + (payload.error || "Could not list files.") };
         return { files: (Array.isArray(payload.files) ? payload.files : []).map(file => ({
@@ -532,7 +532,7 @@ function setDriveFilesStatus(message, isError = false) {
       updateDriveOverview(); updateDashboardActivity();
       if (!files.length) {
         const empty = document.createElement("li"); empty.className = "empty-state";
-        empty.textContent = "No files found in the selected connected Drive account(s).";
+        empty.textContent = "No PDFs uploaded through PixelForge were found in the selected Drive account(s).";
         googleDriveFileList.append(empty);
       }
       let publishedFiles = new Map();
