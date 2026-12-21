@@ -461,19 +461,56 @@ Deno.serve(async (request) => {
 
     if (request.method === "POST" && action === "delete") {
       const input = await request.json();
-      const fileId = typeof input.id === "string" ? input.id : "";
+      const fileId = typeof input.id === "string" ? input.id.trim() : "";
       if (!/^[a-zA-Z0-9_-]{10,200}$/.test(fileId)) return json({ error: "Invalid Drive file ID." }, 400, request);
-      const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileId), {
-        method: "DELETE", headers: googleHeaders,
-      });
-      if (!response.ok && response.status !== 404) {
-        const payload = await response.json().catch(() => ({}));
-        return json({ error: "Google Drive delete failed.", details: payload.error?.message }, 502, request);
+
+      let driveStatus: number;
+      try {
+        const driveResponse = await fetch(
+          "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileId) + "?supportsAllDrives=true",
+          { method: "DELETE", headers: googleHeaders },
+        );
+        driveStatus = driveResponse.status;
+        if (!driveResponse.ok && driveStatus !== 404) {
+          const rawDetails = await driveResponse.text().catch(() => "");
+          let details = rawDetails.slice(0, 1000);
+          try {
+            const payload = rawDetails ? JSON.parse(rawDetails) : {};
+            details = payload?.error?.message || payload?.error?.errors?.[0]?.message || details;
+          } catch (_) { /* Google may return a non-JSON error body. */ }
+          console.error("Google Drive delete rejected:", { status: driveStatus, fileId, details });
+          return json({
+            error: "Google Drive could not delete this file.",
+            details: details || "Google Drive returned HTTP " + driveStatus + ".",
+            googleStatus: driveStatus,
+          }, 502, request);
+        }
+      } catch (error) {
+        console.error("Google Drive delete request failed:", error);
+        return json({
+          error: "Could not reach Google Drive to delete this file. No success was reported.",
+          details: error instanceof Error ? error.message : "Network request failed.",
+        }, 502, request);
       }
-      const { error: unpublishError } = await supabaseAdmin().from("pixel_forge_published_documents")
-        .delete().eq("source", "google_drive").eq("drive_file_id", fileId);
-      if (unpublishError) throw unpublishError;
-      return json({ deleted: true }, 200, request);
+
+      // Scope registry cleanup to the selected account to avoid touching other Drive accounts.
+      try {
+        const { error: unpublishError } = await supabaseAdmin().from("pixel_forge_published_documents")
+          .delete().eq("source", "google_drive").eq("drive_file_id", fileId)
+          .eq("account_id", selectedAccountId);
+        if (unpublishError) throw unpublishError;
+      } catch (error) {
+        console.error("Drive file deleted but published registry cleanup failed:", {
+          fileId, accountId: selectedAccountId,
+          message: error instanceof Error ? error.message : "Registry cleanup failed.",
+        });
+        return json({
+          deleted: true,
+          registryCleaned: false,
+          warning: "The Drive file was deleted, but its public-library registry entry could not be cleaned up.",
+        }, 200, request);
+      }
+      return json({ deleted: true, alreadyMissing: driveStatus === 404, registryCleaned: true }, 200, request);
     }
 
     return json({ error: "Unsupported Drive action or HTTP method." }, 405, request);
