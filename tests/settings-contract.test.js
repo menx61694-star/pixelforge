@@ -780,3 +780,19 @@ test("Admin Drive delete surfaces Google API errors and registry-cleanup warning
   assert.match(adminJs, /payload\.details/);
   assert.match(adminJs, /Public-library cleanup needs attention/);
 });
+
+
+test("public library hides storage provider and file size from document cards", () => {
+  const library = read("library.js");
+  assert.match(library, /doc\.category \+ \(doc\.subcategory \? " · " \+ doc\.subcategory : ""\)/);
+  assert.doesNotMatch(library, /doc\.size \+ \(doc\.source === "google_drive"/);
+});
+
+test("public PDF preview renders pages to canvas without exposing PDF link annotations or direct viewer navigation", () => {
+  const library = read("library.js");
+  for (const control of ["pdf-preview-renderer", "pdf-preview-prev", "pdf-preview-next", "pdf-preview-zoom-in"]) assert.ok(library.includes(control));
+  assert.match(library, /page\.render\(/);
+  assert.match(library, /pdfjsLib\.GlobalWorkerOptions\.workerSrc/);
+  assert.match(library, /event\.preventDefault\(\); recordRecent\(\); openSecurePdf\(doc\)/);
+  assert.doesNotMatch(library, /previewFrame\.src\s*=\s*doc\.url/);
+});
