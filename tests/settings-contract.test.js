@@ -749,3 +749,13 @@ test("Google Drive admin list shows only PDFs uploaded through PixelForge", () =
   assert.match(driveFiles, /appProperties: \{ pixelForgeUploadType: isPyq \? "pyq" : "document" \}/);
   assert.ok(driveFiles.includes("mimeType = 'application/pdf' and appProperties has { key='pixelForgeUploadType' and value='pyq' }"));
 });
+
+
+test("Admin Drive list restores legacy published PDFs from the PixelForge registry", () => {
+  const adminJs = read("admin.js");
+  const driveFiles = read("supabase/functions/google-drive-files/index.ts");
+  assert.ok(adminJs.includes('googleDriveRequest("published-list", { accountId: account.id })'));
+  assert.ok(adminJs.includes('doc.account_id === account.id && doc.mime_type === "application/pdf"'));
+  assert.ok(adminJs.includes('legacyAdminUpload: true'));
+  assert.ok(driveFiles.includes('.select("drive_file_id,account_id,category,subcategory,title,mime_type,size_bytes,tags")'));
+});

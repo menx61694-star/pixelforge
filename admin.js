@@ -517,10 +517,23 @@ function setDriveFilesStatus(message, isError = false) {
         ? googleDriveAccounts.filter(account => account.connected)
         : googleDriveAccounts.filter(account => account.id === selectedDriveAccountId && account.connected);
       const results = await Promise.all(accounts.map(async account => {
-        const response = await googleDriveRequest("list", { accountId: account.id, query: { scope: "admin-uploaded" } });
+        const [response, publishedResponse] = await Promise.all([
+          googleDriveRequest("list", { accountId: account.id, query: { scope: "admin-uploaded" } }),
+          googleDriveRequest("published-list", { accountId: account.id })
+        ]);
         const payload = await response.json().catch(() => ({}));
+        const publishedPayload = await publishedResponse.json().catch(() => ({}));
         if (!response.ok) return { files: [], error: (account.email || account.name || account.id) + ": " + (payload.error || "Could not list files.") };
-        return { files: (Array.isArray(payload.files) ? payload.files : []).map(file => ({
+        if (!publishedResponse.ok) return { files: [], error: (account.email || account.name || account.id) + ": " + (publishedPayload.error || "Could not restore legacy uploaded files.") };
+        const listed = Array.isArray(payload.files) ? payload.files : [];
+        const listedIds = new Set(listed.map(file => file.id));
+        const legacy = (Array.isArray(publishedPayload.documents) ? publishedPayload.documents : [])
+          .filter(doc => doc.account_id === account.id && doc.mime_type === "application/pdf" && doc.drive_file_id && !listedIds.has(doc.drive_file_id))
+          .map(doc => ({
+            id: doc.drive_file_id, name: doc.title, mimeType: doc.mime_type, size: doc.size_bytes,
+            appProperties: { pixelForgeUploadType: "legacy-admin-upload" }, legacyAdminUpload: true
+          }));
+        return { files: [...listed, ...legacy].map(file => ({
           ...file, driveAccountId: account.id, driveAccountName: account.email || account.name || account.id,
           selectionKey: account.id + "::" + file.id
         })) };
