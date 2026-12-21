@@ -296,7 +296,7 @@
         tagList.append(tagButton);
       });
       const a = document.createElement("a"); a.href = doc.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = isPdf && state.searchConfig.pdfPreviewEnabled ? "Open document" : "Open document ↗";
-      if (isPdf && state.searchConfig.pdfPreviewEnabled) a.addEventListener("click", event => { event.preventDefault(); recordRecent(); openSecurePdf(doc); });
+      if (isPdf) a.addEventListener("click", event => { event.preventDefault(); recordRecent(); openSecurePdf(doc); });
       function recordRecent() {
         const key = documentKey(doc);
         state.recent = [{ id: key, title: doc.title, viewedAt: Date.now() }, ...state.recent.filter(item => (typeof item === "string" ? item : item?.id) !== key)].slice(0, 39);
