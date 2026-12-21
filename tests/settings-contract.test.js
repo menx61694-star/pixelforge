@@ -759,3 +759,16 @@ test("Admin Drive list restores legacy published PDFs from the PixelForge regist
   assert.ok(adminJs.includes('legacyAdminUpload: true'));
   assert.ok(driveFiles.includes('.select("drive_file_id,account_id,category,subcategory,title,mime_type,size_bytes,tags")'));
 });
+
+
+test("Google Drive deletion handles shared-drive files, reports Google errors, and scopes registry cleanup to the selected account", () => {
+  const drive = read("supabase/functions/google-drive-files/index.ts");
+  const deleteBlock = drive.match(/if \(request\.method === "POST" && action === "delete"\)[\s\S]*?\n    }\n\n    return json\(\{ error: "Unsupported Drive action/);
+  assert.ok(deleteBlock, "Google Drive delete handler must exist");
+  assert.match(deleteBlock[0], /supportsAllDrives=true/);
+  assert.match(deleteBlock[0], /driveResponse\.text\(\)/);
+  assert.match(deleteBlock[0], /googleStatus: driveStatus/);
+  assert.match(deleteBlock[0], /\.eq\("account_id", selectedAccountId\)/);
+  assert.match(deleteBlock[0], /registryCleaned: true/);
+  assert.match(deleteBlock[0], /registryCleaned: false/);
+});
