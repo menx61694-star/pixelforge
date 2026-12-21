@@ -772,3 +772,11 @@ test("Google Drive deletion handles shared-drive files, reports Google errors, a
   assert.match(deleteBlock[0], /registryCleaned: true/);
   assert.match(deleteBlock[0], /registryCleaned: false/);
 });
+
+
+test("Admin Drive delete surfaces Google API errors and registry-cleanup warnings", () => {
+  const adminJs = read("admin.js");
+  assert.match(adminJs, /payload\.registryCleaned === false/);
+  assert.match(adminJs, /payload\.details/);
+  assert.match(adminJs, /Public-library cleanup needs attention/);
+});
