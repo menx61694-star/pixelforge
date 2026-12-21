@@ -324,8 +324,8 @@ Deno.serve(async (request) => {
       const scope = url.searchParams.get("scope");
       const query = new URLSearchParams({
         q: scope === "pyq"
-          ? "trashed = false and (appProperties has { key='pixelForgeUploadType' and value='pyq' } or name contains 'PYQ-')"
-          : "trashed = false",
+          ? "trashed = false and mimeType = 'application/pdf' and (appProperties has { key='pixelForgeUploadType' and value='pyq' } or name contains 'PYQ-')"
+          : "trashed = false and mimeType = 'application/pdf' and appProperties has { key='pixelForgeUploadType' and value='document' }",
         pageSize: "100",
         orderBy: "modifiedTime desc",
         fields: "files(id,name,mimeType,size,modifiedTime,webViewLink,appProperties),nextPageToken",
@@ -377,7 +377,7 @@ Deno.serve(async (request) => {
         }, 409, request);
       }
       const isPyq = input.isPyq === true;
-      const metadata = { name, mimeType, ...(parentFolderId ? { parents: [parentFolderId] } : {}), ...(isPyq ? { appProperties: { pixelForgeUploadType: "pyq" } } : {}) };
+      const metadata = { name, mimeType, ...(parentFolderId ? { parents: [parentFolderId] } : {}), appProperties: { pixelForgeUploadType: isPyq ? "pyq" : "document" } };
       const response = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size,modifiedTime,webViewLink", {
         method: "POST",
         headers: {
