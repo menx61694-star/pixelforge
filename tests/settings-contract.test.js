@@ -392,7 +392,10 @@ test("PDF preview is a public-library-only feature controlled by an audited admi
   const migration = read("supabase/phase-17-library-pdf-preview.sql");
   assert.ok(library.includes("pdfPreviewEnabled"));
   assert.ok(library.includes('doc.ext.toLowerCase() === "pdf"'));
-  assert.ok(library.includes('previewFrame.src = "about:blank"'));
+  assert.ok(library.includes('id="pdf-preview-renderer"'));
+  assert.ok(library.includes("page.render("));
+  assert.ok(library.includes("openSecurePdf(doc)"));
+  assert.ok(!library.includes("previewFrame.src = doc.url"));
   assert.ok(library.includes("Open document"));
   assert.ok(libraryHtml.includes('id="pdf-preview-dialog"'));
   assert.ok(libraryHtml.includes('id="pdf-preview-fullscreen"'));
