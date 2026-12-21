@@ -615,7 +615,7 @@ test("PYQ uploads are listed from Owner Drive with rename and delete management"
   assert.match(adminJs, /pyqUploadStatus, true\)/);
   assert.match(driveFiles, /pixelForgeUploadType: isPyq \? "pyq" : "document"/);
   assert.match(driveFiles, /appProperties has \{ key=/);
-  assert.match(driveFiles, /name contains 'PYQ-'/);
+  assert.match(driveFiles, /mimeType = 'application\\/pdf' and appProperties has \\{ key='pixelForgeUploadType' and value='pyq' \\}/);
 });
 
 
