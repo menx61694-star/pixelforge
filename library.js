@@ -33,7 +33,12 @@
   const searchHint = document.getElementById("library-search-hint");
   const loadMoreButton = document.getElementById("library-load-more");
   const previewDialog = document.getElementById("pdf-preview-dialog");
-  const previewFrame = document.getElementById("pdf-preview-frame");
+  const previewRenderer = document.getElementById("pdf-preview-renderer");
+  const previewPageLabel = document.getElementById("pdf-preview-page-label");
+  const previewPrev = document.getElementById("pdf-preview-prev");
+  const previewNext = document.getElementById("pdf-preview-next");
+  const previewZoomOut = document.getElementById("pdf-preview-zoom-out");
+  const previewZoomIn = document.getElementById("pdf-preview-zoom-in");
   const previewTitle = document.getElementById("pdf-preview-title");
   const previewOpenLink = document.getElementById("pdf-preview-open");
   const previewClose = document.getElementById("pdf-preview-close");
@@ -147,6 +152,80 @@
     }
     return score;
   }
+
+  let activePdfDocument = null, activePdfPage = 1, activePdfScale = 1.15, activePdfRenderTask = null;
+  let pdfJsPromise = null;
+  function ensurePdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (pdfJsPromise) return pdfJsPromise;
+    pdfJsPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+      script.onload = () => {
+        if (!window.pdfjsLib) return reject(new Error("PDF viewer library did not initialize."));
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        resolve(window.pdfjsLib);
+      };
+      script.onerror = () => reject(new Error("Secure PDF viewer could not load. Check your internet connection and retry."));
+      document.head.append(script);
+    });
+    return pdfJsPromise;
+  }
+  async function renderSecurePdfPage() {
+    if (!activePdfDocument || !previewRenderer) return;
+    if (activePdfRenderTask) { try { activePdfRenderTask.cancel(); } catch (_) {} activePdfRenderTask = null; }
+    previewRenderer.replaceChildren();
+    const loading = document.createElement("p"); loading.className = "pdf-preview-loading"; loading.textContent = "Rendering page…"; previewRenderer.append(loading);
+    try {
+      const page = await activePdfDocument.getPage(activePdfPage);
+      const base = page.getViewport({ scale: 1 });
+      const availableWidth = Math.max(280, previewRenderer.clientWidth - 28);
+      const fitScale = Math.min(1.5, availableWidth / base.width);
+      const viewport = page.getViewport({ scale: Math.max(0.5, fitScale * activePdfScale / 1.15) });
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.floor(viewport.width * pixelRatio);
+      canvas.height = Math.floor(viewport.height * pixelRatio);
+      canvas.style.width = viewport.width + "px";
+      canvas.style.height = viewport.height + "px";
+      canvas.setAttribute("aria-label", "PDF page " + activePdfPage + ". Clickable PDF links are disabled.");
+      previewRenderer.replaceChildren(canvas);
+      const context = canvas.getContext("2d", { alpha: false });
+      const renderTask = page.render({ canvasContext: context, viewport, transform: pixelRatio === 1 ? null : [pixelRatio, 0, 0, pixelRatio, 0, 0] });
+      activePdfRenderTask = renderTask;
+      await renderTask.promise;
+      activePdfRenderTask = null;
+      if (previewPageLabel) previewPageLabel.textContent = "Page " + activePdfPage + " of " + activePdfDocument.numPages;
+      if (previewPrev) previewPrev.disabled = activePdfPage <= 1;
+      if (previewNext) previewNext.disabled = activePdfPage >= activePdfDocument.numPages;
+    } catch (error) {
+      if (error?.name === "RenderingCancelledException") return;
+      previewRenderer.replaceChildren();
+      const message = document.createElement("p"); message.className = "pdf-preview-error";
+      message.textContent = "This PDF could not be rendered here. " + (error?.message || "Please try again.");
+      previewRenderer.append(message);
+    }
+  }
+  async function openSecurePdf(doc) {
+    if (!previewDialog || !previewRenderer) return;
+    previewTitle.textContent = doc.title;
+    previewRenderer.replaceChildren();
+    const loading = document.createElement("p"); loading.className = "pdf-preview-loading"; loading.textContent = "Loading secure PDF viewer…"; previewRenderer.append(loading);
+    if (typeof previewDialog.showModal === "function") previewDialog.showModal();
+    try {
+      const pdfjs = await ensurePdfJs();
+      activePdfDocument?.destroy?.();
+      activePdfDocument = await pdfjs.getDocument({ url: doc.url, withCredentials: false }).promise;
+      activePdfPage = 1; activePdfScale = 1.15;
+      await renderSecurePdfPage();
+    } catch (error) {
+      previewRenderer.replaceChildren();
+      const message = document.createElement("p"); message.className = "pdf-preview-error";
+      message.textContent = "PDF could not be opened in the secure viewer. " + (error?.message || "Please retry.");
+      previewRenderer.append(message);
+    }
+  }
+
   function render() {
     const q = search.value.trim().toLowerCase();
     syncSearchLayout();
@@ -190,7 +269,7 @@
       const card = document.createElement("article"); card.className = "document-card";
       const icon = document.createElement("span"); icon.className = "document-icon"; icon.textContent = doc.ext.toUpperCase();
       const h3 = document.createElement("h3"); h3.textContent = doc.title;
-      const p = document.createElement("p"); p.textContent = doc.category + (doc.subcategory ? " · " + doc.subcategory : "") + " · " + doc.size + (doc.source === "google_drive" ? " · Google Drive" : " · PixelForge Storage");
+      const p = document.createElement("p"); p.textContent = doc.category + (doc.subcategory ? " · " + doc.subcategory : "");
       const favoriteButton = document.createElement("button");
       favoriteButton.type = "button";
       favoriteButton.className = "document-favorite-button";
@@ -216,22 +295,19 @@
         tagButton.addEventListener("click", () => { search.value = tag; state.visibleLimit = state.searchConfig.maxResults; render(); search.focus(); });
         tagList.append(tagButton);
       });
-      const a = document.createElement("a"); a.href = doc.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "Open document ↗";
+      const a = document.createElement("a"); a.href = doc.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = isPdf && state.searchConfig.pdfPreviewEnabled ? "Open document" : "Open document ↗";
+      if (isPdf && state.searchConfig.pdfPreviewEnabled) a.addEventListener("click", event => { event.preventDefault(); recordRecent(); openSecurePdf(doc); });
       function recordRecent() {
         const key = documentKey(doc);
         state.recent = [{ id: key, title: doc.title, viewedAt: Date.now() }, ...state.recent.filter(item => (typeof item === "string" ? item : item?.id) !== key)].slice(0, 39);
         writeLocalList(RECENT_KEY, state.recent);
       }
       let previewButton = null;
-      if (state.searchConfig.pdfPreviewEnabled && doc.ext.toLowerCase() === "pdf" && previewDialog && previewFrame) {
+      const isPdf = doc.ext.toLowerCase() === "pdf";
+      if (state.searchConfig.pdfPreviewEnabled && isPdf && previewDialog && previewRenderer) {
         previewButton = document.createElement("button");
         previewButton.type = "button"; previewButton.className = "document-preview-button"; previewButton.textContent = "Preview PDF";
-        previewButton.addEventListener("click", () => {
-          recordRecent();
-          previewTitle.textContent = doc.title; previewOpenLink.href = doc.url;
-          previewFrame.src = doc.url + (doc.url.includes("#") ? "" : "#view=FitH");
-          if (typeof previewDialog.showModal === "function") previewDialog.showModal(); else window.open(doc.url, "_blank", "noopener");
-        });
+        previewButton.addEventListener("click", () => { recordRecent(); openSecurePdf(doc); });
       }
       a.addEventListener("click", () => {
         recordRecent();
@@ -375,10 +451,14 @@
       showState("The public library is not connected yet. Admin-only files remain private. (" + (error.message || "Storage unavailable") + ")", true);
     }
   }
-  previewClose?.addEventListener("click", () => { previewDialog?.close(); if (previewFrame) previewFrame.src = "about:blank"; });
-  previewDialog?.addEventListener("close", () => { if (previewFrame) previewFrame.src = "about:blank"; });
+  previewClose?.addEventListener("click", () => { previewDialog?.close(); activePdfDocument?.destroy?.(); activePdfDocument = null; if (previewRenderer) previewRenderer.replaceChildren(); });
+  previewDialog?.addEventListener("close", () => { activePdfDocument?.destroy?.(); activePdfDocument = null; if (previewRenderer) previewRenderer.replaceChildren(); });
   previewDialog?.addEventListener("click", event => { if (event.target === previewDialog) previewDialog.close(); });
-  previewFullscreen?.addEventListener("click", async () => { try { if (previewFrame?.requestFullscreen) await previewFrame.requestFullscreen(); } catch (_) { previewTitle.textContent += " (Fullscreen unavailable)"; } });
+  previewFullscreen?.addEventListener("click", async () => { try { if (previewRenderer?.requestFullscreen) await previewRenderer.requestFullscreen(); } catch (_) { previewTitle.textContent += " (Fullscreen unavailable)"; } });
+  previewPrev?.addEventListener("click", () => { if (activePdfDocument && activePdfPage > 1) { activePdfPage--; renderSecurePdfPage(); } });
+  previewNext?.addEventListener("click", () => { if (activePdfDocument && activePdfPage < activePdfDocument.numPages) { activePdfPage++; renderSecurePdfPage(); } });
+  previewZoomOut?.addEventListener("click", () => { activePdfScale = Math.max(0.65, activePdfScale - 0.15); renderSecurePdfPage(); });
+  previewZoomIn?.addEventListener("click", () => { activePdfScale = Math.min(2.4, activePdfScale + 0.15); renderSecurePdfPage(); });
   viewToolbar?.addEventListener("click", event => {
     const button = event.target.closest("[data-library-view]");
     if (!button) return;
