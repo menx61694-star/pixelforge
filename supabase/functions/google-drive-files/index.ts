@@ -263,7 +263,7 @@ Deno.serve(async (request) => {
     }
     if (request.method === "GET" && action === "published-list") {
       const { data, error } = await supabaseAdmin().from("pixel_forge_published_documents")
-        .select("drive_file_id,category,subcategory,title,tags")
+        .select("drive_file_id,account_id,category,subcategory,title,mime_type,size_bytes,tags")
         .eq("source", "google_drive").eq("owner_uid", uid).eq("published", true);
       if (error) throw error;
       return json({ documents: data ?? [] }, 200, request);
