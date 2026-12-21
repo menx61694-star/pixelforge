@@ -494,12 +494,15 @@ Deno.serve(async (request) => {
       }
 
       // Scope registry cleanup to the selected account to avoid touching other Drive accounts.
-      const { error: unpublishError } = await supabaseAdmin().from("pixel_forge_published_documents")
-        .delete().eq("source", "google_drive").eq("drive_file_id", fileId)
-        .eq("account_id", selectedAccountId);
-      if (unpublishError) {
+      try {
+        const { error: unpublishError } = await supabaseAdmin().from("pixel_forge_published_documents")
+          .delete().eq("source", "google_drive").eq("drive_file_id", fileId)
+          .eq("account_id", selectedAccountId);
+        if (unpublishError) throw unpublishError;
+      } catch (error) {
         console.error("Drive file deleted but published registry cleanup failed:", {
-          fileId, accountId: selectedAccountId, message: unpublishError.message,
+          fileId, accountId: selectedAccountId,
+          message: error instanceof Error ? error.message : "Registry cleanup failed.",
         });
         return json({
           deleted: true,
