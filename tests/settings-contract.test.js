@@ -739,3 +739,13 @@ test("public document library requires a main category and filters admin-defined
   assert.match(driveFiles, /subcategory/);
   assert.match(migration, /add column if not exists subcategory/);
 });
+
+
+test("Google Drive admin list shows only PDFs uploaded through PixelForge", () => {
+  const adminJs = read("admin.js");
+  const driveFiles = read("supabase/functions/google-drive-files/index.ts");
+  assert.match(adminJs, /googleDriveRequest\("list", \{ accountId: account\.id, query: \{ scope: "admin-uploaded" \} \}\)/);
+  assert.match(driveFiles, /mimeType = 'application\/pdf' and appProperties has \{ key='pixelForgeUploadType' and value='document' \}/);
+  assert.match(driveFiles, /appProperties: \{ pixelForgeUploadType: isPyq \? "pyq" : "document" \}/);
+  assert.match(driveFiles, /mimeType = 'application\/pdf' and \(appProperties has \{ key='pixelForgeUploadType' and value='pyq' \}/);
+});
