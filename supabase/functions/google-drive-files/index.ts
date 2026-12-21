@@ -324,7 +324,7 @@ Deno.serve(async (request) => {
       const scope = url.searchParams.get("scope");
       const query = new URLSearchParams({
         q: scope === "pyq"
-          ? "trashed = false and mimeType = 'application/pdf' and (appProperties has { key='pixelForgeUploadType' and value='pyq' } or name contains 'PYQ-')"
+          ? "trashed = false and mimeType = 'application/pdf' and appProperties has { key='pixelForgeUploadType' and value='pyq' }"
           : "trashed = false and mimeType = 'application/pdf' and appProperties has { key='pixelForgeUploadType' and value='document' }",
         pageSize: "100",
         orderBy: "modifiedTime desc",
