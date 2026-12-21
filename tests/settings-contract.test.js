@@ -747,5 +747,5 @@ test("Google Drive admin list shows only PDFs uploaded through PixelForge", () =
   assert.match(adminJs, /googleDriveRequest\("list", \{ accountId: account\.id, query: \{ scope: "admin-uploaded" \} \}\)/);
   assert.match(driveFiles, /mimeType = 'application\/pdf' and appProperties has \{ key='pixelForgeUploadType' and value='document' \}/);
   assert.match(driveFiles, /appProperties: \{ pixelForgeUploadType: isPyq \? "pyq" : "document" \}/);
-  assert.match(driveFiles, /mimeType = 'application\/pdf' and \(appProperties has \{ key='pixelForgeUploadType' and value='pyq' \}/);
+  assert.ok(driveFiles.includes("mimeType = 'application/pdf' and appProperties has { key='pixelForgeUploadType' and value='pyq' }"));
 });
