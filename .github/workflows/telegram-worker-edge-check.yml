@@ -7,7 +7,7 @@ on:
       - feat/telegram-smart-storage
     paths:
       - "supabase/functions/telegram-worker/**"
-      - "supabase/migrations/20261223000100_telegram_permissions.sql"
+      - "supabase/telegram-permissions.sql"
       - "supabase/config.toml"
       - "tests/telegram-worker-edge.test.js"
       - "android-worker-spike/**"
@@ -17,7 +17,7 @@ on:
       - feat/telegram-smart-storage
     paths:
       - "supabase/functions/telegram-worker/**"
-      - "supabase/migrations/20261223000100_telegram_permissions.sql"
+      - "supabase/telegram-permissions.sql"
       - "supabase/config.toml"
       - "tests/telegram-worker-edge.test.js"
       - ".github/workflows/telegram-worker-edge-check.yml"

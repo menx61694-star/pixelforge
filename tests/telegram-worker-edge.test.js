@@ -52,7 +52,7 @@ test("telegram-worker verifies staged object integrity before completing jobs", 
 });
 
 test("telegram permissions migration adds only telegram.* keys with approved role defaults", () => {
-  const sql = read("supabase/migrations/20261223000100_telegram_permissions.sql");
+  const sql = read("supabase/telegram-permissions.sql");
   for (const key of ["telegram.read", "telegram.write", "telegram.delete", "telegram.manage"]) {
     assert.ok(sql.includes(`'${key}'`), `Missing permission key ${key}`);
   }
