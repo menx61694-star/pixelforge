@@ -17,6 +17,10 @@ on:
       - ".github/workflows/telegram-worker-spike.yml"
   workflow_dispatch:
 
+concurrency:
+  group: telegram-worker-spike-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
