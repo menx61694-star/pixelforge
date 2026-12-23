@@ -11,9 +11,11 @@
     } catch (_) { return null; }
   }
   fetch(SUPABASE_URL + "/functions/v1/analytics?action=collect", {
-    method: "POST", headers: { "apikey": SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
+    method: "POST",
+    headers: { "apikey": SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
     body: JSON.stringify({ pagePath: window.location.pathname || "/", visitorSessionId: getVisitorSessionId() }),
-    keepalive: true, headers: { "apikey": SUPABASE_PUBLISHABLE_KEY }, credentials: "omit"
+    keepalive: true,
+    credentials: "omit"
   }).catch(() => {});
   const categories = [{"slug":"pdf-documents","name":"PDF Documents","desc":"Published PDF files and downloadable documents."},{"slug":"study-notes","name":"Study Notes","desc":"Organized notes and learning material."},{"slug":"books-resources","name":"Books & Resources","desc":"Helpful books, references and learning resources."},{"slug":"other-documents","name":"Other Documents","desc":"Additional public documents and useful files."},{"slug":"exam-materials","name":"Exam Materials","desc":"Exam-focused notes, practice material and preparation files."},{"slug":"technology-guides","name":"Technology Guides","desc":"Practical technology guides, tutorials and references."}];
   const root = document.querySelector("[data-library]");

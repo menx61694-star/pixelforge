@@ -501,7 +501,7 @@ function setDriveFilesStatus(message, isError = false) {
         await loadGoogleDriveFolders();
         setDriveFilesStatus("Connect Google Drive to list or upload files.");
       }
-      if (pyqDriveLibraryList) await loadOwnerPyqDriveLibrary();
+      if (document.getElementById("pyq-drive-library-list")) await loadOwnerPyqDriveLibrary();
     } catch (error) {
       if (driveStatusStat) driveStatusStat.textContent = "Unknown";
       if (driveStatusNote) driveStatusNote.textContent = "Status check failed";
@@ -1607,6 +1607,16 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
 
 
   const mockTestsStatus = document.getElementById("mock-tests-status");
+  const mockTestList = document.getElementById("mock-test-list");
+  const mockTestEditor = document.getElementById("mock-test-editor-panel");
+  const mockTestForm = document.getElementById("mock-test-form");
+  const mockQuestionPanel = document.getElementById("mock-question-panel");
+  const mockQuestionForm = document.getElementById("mock-question-form");
+  const mockQuestionList = document.getElementById("mock-question-list");
+  const mockTestFormStatus = document.getElementById("mock-test-form-status");
+  const mockQuestionsStatus = document.getElementById("mock-questions-status");
+  let activeMockTestId = null;
+  const mockField = id => document.getElementById(id);
   const mockBulkImportButton = document.getElementById("mock-test-bulk-import");
   const mockBulkImportFile = document.getElementById("mock-test-bulk-file");
   mockBulkImportButton?.addEventListener("click", () => mockBulkImportFile?.click());
@@ -1628,7 +1638,7 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
   const mockQuestionBulkButton = document.getElementById("mock-question-bulk-import");
   const mockQuestionBulkFile = document.getElementById("mock-question-bulk-file");
   mockQuestionBulkButton?.addEventListener("click", () => {
-    if (!activeMockTestId) { setMockTestsStatus("पहले एक mock test खोलें, फिर bulk questions जोड़ें।", true); return; }
+    if (!activeMockTestId) { setMockTestsStatus("Open a mock test first, then import bulk questions.", true); return; }
     mockQuestionBulkFile?.click();
   });
   mockQuestionBulkFile?.addEventListener("change", async () => {
@@ -1638,7 +1648,7 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
     try {
       const parsed = JSON.parse(await file.text());
       const questions = Array.isArray(parsed) ? parsed : parsed.questions;
-      if (!Array.isArray(questions) || !questions.length) throw new Error("JSON में questions array नहीं मिली।");
+      if (!Array.isArray(questions) || !questions.length) throw new Error("No questions array found in JSON.");
       const result = await mockTestRequest("bulk-add-questions", { method: "POST", body: { test_id: activeMockTestId, questions } });
       mockQuestionsStatus.textContent = result.question_count + " questions bulk imported.";
       mockQuestionBulkFile.value = "";
@@ -1646,16 +1656,6 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
     } catch (error) { mockQuestionsStatus.textContent = error.message || "Bulk question import failed."; }
     finally { mockQuestionBulkButton.disabled = false; }
   });
-  const mockTestList = document.getElementById("mock-test-list");
-  const mockTestEditor = document.getElementById("mock-test-editor-panel");
-  const mockTestForm = document.getElementById("mock-test-form");
-  const mockQuestionPanel = document.getElementById("mock-question-panel");
-  const mockQuestionForm = document.getElementById("mock-question-form");
-  const mockQuestionList = document.getElementById("mock-question-list");
-  const mockTestFormStatus = document.getElementById("mock-test-form-status");
-  const mockQuestionsStatus = document.getElementById("mock-questions-status");
-  let activeMockTestId = null;
-  let mockTestsLoaded = false;
   async function mockTestRequest(action, options = {}) {
     const user = auth.currentUser;
     if (!user || !currentPermissions.has("mock_tests.manage")) throw new Error("Mock Test management permission is required.");
@@ -1668,7 +1668,6 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
     if (!response.ok) throw new Error(payload.error || "Mock Test request failed.");
     return payload;
   }
-  const mockField = id => document.getElementById(id);
   function localDateTime(value) {
     if (!value) return "";
     const date = new Date(value);
@@ -1712,7 +1711,6 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
     try {
       const payload = await mockTestRequest("list");
       const tests = payload.tests || [];
-      mockTestsLoaded = true;
       mockTestList.replaceChildren();
       if (!tests.length) {
         const empty = document.createElement("p"); empty.className = "empty-state"; empty.textContent = "No mock tests yet. Create your first test."; mockTestList.append(empty);
@@ -1894,7 +1892,6 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
       setValue("setting-seo-keywords", values["home.seo.default_keywords"] ?? "study notes, documents, learning resources, digital tools");
       setValue("setting-seo-canonical", values["home.seo.canonical_base"] ?? "");
       setValue("setting-seo-og-image", values["home.seo.og_image"] ?? "");
-      const seoOverrides = document.getElementById("setting-seo-pages");
 
       setChecked("setting-feedback-enabled", values["home.feedback.enabled"]);
       setChecked("setting-feedback-anonymous", values["home.feedback.allow_anonymous"]);
@@ -1903,7 +1900,6 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
       const feedbackCategories = document.getElementById("setting-feedback-categories");
       if (feedbackCategories) feedbackCategories.value = (Array.isArray(values["home.feedback.categories"]) ? values["home.feedback.categories"] : ["General","Website","Resources","Suggestion"]).join("\n");
       setChecked("setting-learning-enabled", values["home.learning.enabled"]);
-      const learningTextarea = document.getElementById("setting-learning-items");
       learningItems = Array.isArray(values["home.learning.items"]) ? values["home.learning.items"].map(path => ({...path, steps: Array.isArray(path.steps) ? path.steps.map(step => ({...step})) : []})) : [];
       renderLearningPaths(); resetLearningForm();
       setChecked("setting-search-enabled", values["home.search.enabled"]);
@@ -1911,7 +1907,6 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
       setChecked("setting-search-filters", values["home.search.filters_enabled"]);
       setValue("setting-search-max-results", values["home.search.max_results"] ?? 30);
       setValue("setting-search-placeholder", values["home.search.placeholder"] ?? "Search documents, notes and guides…");
-      const announcementsTextarea = document.getElementById("setting-announcements-items");
       announcementItems = Array.isArray(values["home.announcements.items"]) ? values["home.announcements.items"].map(item => ({...item})) : [];
       renderAnnouncementManager(); resetAnnouncementForm();
       const featuredTextarea = document.getElementById("setting-featured-items");
@@ -1982,18 +1977,45 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
     await settingsRequest("update", { method: "POST", body: { key, value } });
   }
 
+  async function saveSettingGroup(button, entries) {
+    if (!currentPermissions.has("settings.manage")) return;
+    button.disabled = true;
+    const savedKeys = [];
+    try {
+      for (const [key, value] of entries) {
+        setSettingsStatus("Saving " + key + "…");
+        await saveSettingStrict(key, value);
+        savedKeys.push(key);
+      }
+      setSettingsStatus("Saved " + savedKeys.join(", ") + ". Audit history updated.");
+      const audit = await settingsRequest("audit");
+      renderSettingsAudit(audit.audit || []);
+    } catch (error) {
+      const prefix = savedKeys.length ? "Saved " + savedKeys.join(", ") + ", then failed: " : "";
+      setSettingsStatus(prefix + (error.message || "Could not save setting."), true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   document.querySelectorAll("[data-setting-save]").forEach(button => button.addEventListener("click", () => {
     const group = button.getAttribute("data-setting-save");
     if (group === "site.identity") {
-      saveSetting("site.name", document.getElementById("setting-site-name").value, button)
-        .then(() => saveSetting("site.description", document.getElementById("setting-site-description").value, button))
-        .then(() => saveSetting("site.contact_email", document.getElementById("setting-contact-email").value, button));
+      saveSettingGroup(button, [
+        ["site.name", document.getElementById("setting-site-name").value],
+        ["site.description", document.getElementById("setting-site-description").value],
+        ["site.contact_email", document.getElementById("setting-contact-email").value]
+      ]);
     } else if (group === "maintenance") {
-      saveSetting("maintenance.message", document.getElementById("setting-maintenance-message").value, button)
-        .then(() => saveSetting("maintenance.enabled", document.getElementById("setting-maintenance-enabled").checked, button));
+      saveSettingGroup(button, [
+        ["maintenance.message", document.getElementById("setting-maintenance-message").value],
+        ["maintenance.enabled", document.getElementById("setting-maintenance-enabled").checked]
+      ]);
     } else if (group === "sync") {
-      saveSetting("sync.drive.auto_enabled", document.getElementById("setting-drive-auto").checked, button)
-        .then(() => saveSetting("sync.vault.auto_enabled", document.getElementById("setting-vault-auto").checked, button));
+      saveSettingGroup(button, [
+        ["sync.drive.auto_enabled", document.getElementById("setting-drive-auto").checked],
+        ["sync.vault.auto_enabled", document.getElementById("setting-vault-auto").checked]
+      ]);
     } else if (group === "home.knowledge") {
       const lines = document.getElementById("setting-knowledge-items").value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
       const items = lines.map(line => {
@@ -2005,8 +2027,10 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
         setSettingsStatus("Please add up to 50 facts, each 8–240 characters.", true);
         return;
       }
-      saveSetting("home.knowledge.items", items, button)
-        .then(() => saveSetting("home.knowledge.enabled", document.getElementById("setting-knowledge-enabled").checked, button));
+      saveSettingGroup(button, [
+        ["home.knowledge.items", items],
+        ["home.knowledge.enabled", document.getElementById("setting-knowledge-enabled").checked]
+      ]);
     } else if (group === "home.library") {
       saveSetting("home.library.pdf_preview_enabled", document.getElementById("setting-library-pdf-preview-enabled").checked, button);
     } else if (group === "home.popular") {
@@ -2016,13 +2040,18 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
           !Number.isInteger(minViews) || minViews < 1 || minViews > 1000000) {
         setSettingsStatus("Choose 3–12 resources and a minimum open threshold from 1 to 1,000,000.", true); return;
       }
-      saveSetting("home.popular.max_items", maxItems, button)
-        .then(() => saveSetting("home.popular.min_views", minViews, button))
-        .then(() => saveSetting("home.popular.show_views", document.getElementById("setting-popular-show-views").checked, button))
-        .then(() => saveSetting("home.popular.enabled", document.getElementById("setting-popular-enabled").checked, button));
+      saveSettingGroup(button, [
+        ["home.popular.max_items", maxItems],
+        ["home.popular.min_views", minViews],
+        ["home.popular.show_views", document.getElementById("setting-popular-show-views").checked],
+        ["home.popular.enabled", document.getElementById("setting-popular-enabled").checked]
+      ]);
     } else if (group === "home.layout") {
+      const layoutInput = document.getElementById("setting-layout-sections");
+      const layoutEnabled = document.getElementById("setting-layout-enabled");
+      if (!layoutInput || !layoutEnabled) { setSettingsStatus("Homepage layout controls are not available in this panel.", true); return; }
       let sections;
-      try { sections = JSON.parse(document.getElementById("setting-layout-sections").value || "[]"); }
+      try { sections = JSON.parse(layoutInput.value || "[]"); }
       catch (_) { setSettingsStatus("Homepage layout must be valid JSON.", true); return; }
       const allowed = new Set(["smart-document-search","discover","user-feedback","learning-corner","announcements","featured-resources","popular-resources","quick-tools","knowledge","daily-quiz","about","contact"]);
       const valid = Array.isArray(sections) && sections.length === 12 && sections.every(item =>
@@ -2036,15 +2065,16 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
       if (!valid || new Set(sections.map(item => item.id)).size !== 12) {
         setSettingsStatus("Keep all 12 allowed section IDs exactly once. Check visibility and heading values.", true); return;
       }
-      saveSetting("home.layout.sections", sections, button)
-        .then(() => saveSetting("home.layout.enabled", document.getElementById("setting-layout-enabled").checked, button));
+      saveSettingGroup(button, [
+        ["home.layout.sections", sections],
+        ["home.layout.enabled", layoutEnabled.checked]
+      ]);
     } else if (group === "home.seo") {
       const title = document.getElementById("setting-seo-title").value.trim();
       const description = document.getElementById("setting-seo-description").value.trim();
       const keywords = document.getElementById("setting-seo-keywords").value.trim();
       const canonical = document.getElementById("setting-seo-canonical").value.trim();
       const ogImage = document.getElementById("setting-seo-og-image").value.trim();
-      const overrides = []; // Page-specific overrides are preserved in storage until the visual editor is added.
       const safeUrl = value => {
         if (!value) return true;
         try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; }
@@ -2054,28 +2084,35 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
       if (title.length < 5 || title.length > 70 || description.length < 50 || description.length > 160 ||
           keywords.length > 250 || !safeUrl(canonical) || canonical.length > 300 || !safeUrl(ogImage) ||
           ogImage.length > 1200) {
-        setSettingsStatus("Check SEO title/description lengths, HTTPS URLs and unique page override paths.", true); return;
+        setSettingsStatus("Check SEO title/description lengths and HTTPS URLs.", true); return;
       }
-      saveSetting("home.seo.default_title", title, button)
-        .then(() => saveSetting("home.seo.default_description", description, button))
-        .then(() => saveSetting("home.seo.default_keywords", keywords, button))
-        .then(() => saveSetting("home.seo.canonical_base", canonical, button))
-        .then(() => saveSetting("home.seo.og_image", ogImage, button))
-        .then(() => saveSetting("home.seo.enabled", document.getElementById("setting-seo-enabled").checked, button));
+      saveSettingGroup(button, [
+        ["home.seo.default_title", title],
+        ["home.seo.default_description", description],
+        ["home.seo.default_keywords", keywords],
+        ["home.seo.canonical_base", canonical],
+        ["home.seo.og_image", ogImage],
+        ["home.seo.enabled", document.getElementById("setting-seo-enabled").checked]
+      ]);
     } else if (group === "home.search") {
       const maxResults = Number(document.getElementById("setting-search-max-results").value);
       const placeholder = document.getElementById("setting-search-placeholder").value.trim();
       if (!Number.isInteger(maxResults) || maxResults < 6 || maxResults > 100 || placeholder.length < 5 || placeholder.length > 100) {
         setSettingsStatus("Results per page must be 6–100 and the placeholder must be 5–100 characters.", true); return;
       }
-      saveSetting("home.search.enabled", document.getElementById("setting-search-enabled").checked, button)
-        .then(() => saveSetting("home.search.smart_enabled", document.getElementById("setting-search-smart").checked, button))
-        .then(() => saveSetting("home.search.filters_enabled", document.getElementById("setting-search-filters").checked, button))
-        .then(() => saveSetting("home.search.max_results", maxResults, button))
-        .then(() => saveSetting("home.search.placeholder", placeholder, button));
+      saveSettingGroup(button, [
+        ["home.search.enabled", document.getElementById("setting-search-enabled").checked],
+        ["home.search.smart_enabled", document.getElementById("setting-search-smart").checked],
+        ["home.search.filters_enabled", document.getElementById("setting-search-filters").checked],
+        ["home.search.max_results", maxResults],
+        ["home.search.placeholder", placeholder]
+      ]);
     } else if (group === "home.featured") {
+      const featuredInput = document.getElementById("setting-featured-items");
+      const featuredEnabled = document.getElementById("setting-featured-enabled");
+      if (!featuredInput || !featuredEnabled) { setSettingsStatus("Featured resource controls are not available in this panel.", true); return; }
       let items;
-      try { items = JSON.parse(document.getElementById("setting-featured-items").value || "[]"); }
+      try { items = JSON.parse(featuredInput.value || "[]"); }
       catch (_) { setSettingsStatus("Featured resources must be valid JSON.", true); return; }
       const valid = Array.isArray(items) && items.length <= 12 && items.every(item => {
         if (!item || typeof item !== "object" || Array.isArray(item) ||
@@ -2093,19 +2130,26 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
       if (!valid || new Set(items.map(item => item.id)).size !== items.length) {
         setSettingsStatus("Add up to 12 valid resources with unique IDs and HTTPS links.", true); return;
       }
-      saveSetting("home.featured.items", items, button)
-        .then(() => saveSetting("home.featured.enabled", document.getElementById("setting-featured-enabled").checked, button));
+      saveSettingGroup(button, [
+        ["home.featured.items", items],
+        ["home.featured.enabled", featuredEnabled.checked]
+      ]);
     } else if (group === "home.tools") {
       const items = document.getElementById("setting-tools-items").value.split(/\r?\n/).map(item => item.trim()).filter(Boolean);
       const allowed = new Set(["calculator","percentage","word-counter","unit-converter"]);
       if (items.length > 4 || items.some(item => !allowed.has(item)) || new Set(items).size !== items.length) {
         setSettingsStatus("Choose each allowed tool at most once. Keep the list to four tools.", true); return;
       }
-      saveSetting("home.tools.items", items, button)
-        .then(() => saveSetting("home.tools.enabled", document.getElementById("setting-tools-enabled").checked, button));
+      saveSettingGroup(button, [
+        ["home.tools.items", items],
+        ["home.tools.enabled", document.getElementById("setting-tools-enabled").checked]
+      ]);
     } else if (group === "home.quiz") {
+      const quizInput = document.getElementById("setting-quiz-items");
+      const quizEnabled = document.getElementById("setting-quiz-enabled");
+      if (!quizInput || !quizEnabled) { setSettingsStatus("Daily quiz controls are not available in this panel.", true); return; }
       let items;
-      try { items = JSON.parse(document.getElementById("setting-quiz-items").value || "[]"); }
+      try { items = JSON.parse(quizInput.value || "[]"); }
       catch (_) { setSettingsStatus("Quiz questions must be valid JSON.", true); return; }
       const valid = Array.isArray(items) && items.length <= 100 && items.every(item =>
         item && typeof item === "object" && !Array.isArray(item) &&
@@ -2124,8 +2168,10 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
         setSettingsStatus("Each quiz question needs valid fields, four options and correctIndex 0–3. Maximum 100 questions.", true);
         return;
       }
-      saveSetting("home.quiz.items", items, button)
-        .then(() => saveSetting("home.quiz.enabled", document.getElementById("setting-quiz-enabled").checked, button));
+      saveSettingGroup(button, [
+        ["home.quiz.items", items],
+        ["home.quiz.enabled", quizEnabled.checked]
+      ]);
     }
   }));
   const feedbackSaveButton = document.getElementById("save-feedback-settings");
@@ -2711,7 +2757,7 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
       try {
         const metadataPrefix = [exam, year, subject, pyqTags.value.trim()].filter(Boolean).join("-");
         const name = safeFileName("PYQ-" + metadataPrefix + "-" + file.name);
-        const renamedFile = new File([file], name, { type: file.type, lastModified: file.lastModified });
+        const renamedFile = new File([file], name, { type: file.type || "application/pdf", lastModified: file.lastModified });
         await uploadGoogleDriveSingleFile(renamedFile, index + 1, files.length, "pixelForge-owner", "", pyqUploadStatus, true);
         uploaded++;
       } catch (error) {
@@ -2839,7 +2885,7 @@ const googleDriveResult = new URLSearchParams(window.location.search).get("googl
         const message=document.createElement("p");message.textContent=item.message||"";
         const date=document.createElement("small");date.textContent=item.created_at?new Date(item.created_at).toLocaleString():"";card.append(heading,sender,message,date);
         const actions=document.createElement("div");actions.className="feedback-inbox-actions";
-        const reply=document.createElement("a");reply.className="button button-small";reply.textContent="Reply by email";reply.href="mailto:"+encodeURIComponent(item.email||"")+"?subject="+encodeURIComponent("Re: "+(item.subject||"Your message"));actions.append(reply);
+        const reply=document.createElement("a");reply.className="button button-small";reply.textContent="Reply by email";reply.href="mailto:"+encodeURIComponent(String(item.email||"").trim()).replace(/%40/gi,"@")+"?subject="+encodeURIComponent("Re: "+(item.subject||"Your message"));actions.append(reply);
         if(item.status!=="archived"&&currentPermissions.has("settings.manage")){const next=item.status==="new"?"read":"archived";const button=document.createElement("button");button.type="button";button.textContent=next==="read"?"Mark as read":"Archive";button.dataset.contactAction=next;button.dataset.contactId=item.id;actions.append(button);}
         const actionStatus=document.createElement("p");actionStatus.className="inbox-action-status";actionStatus.setAttribute("role","status");card.append(actions,actionStatus);container.append(card);
       });
