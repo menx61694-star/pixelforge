@@ -15,3 +15,6 @@ verify_jwt = false
 
 [functions.mock-test-management]
 verify_jwt = false
+
+[functions.telegram-worker]
+verify_jwt = false

@@ -1,0 +1,49 @@
+name: Telegram Worker Edge Function Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+      - feat/telegram-smart-storage
+    paths:
+      - "supabase/functions/telegram-worker/**"
+      - "supabase/telegram-permissions.sql"
+      - "supabase/config.toml"
+      - "tests/telegram-worker-edge.test.js"
+      - "android-worker-spike/**"
+      - ".github/workflows/telegram-worker-edge-check.yml"
+  push:
+    branches:
+      - feat/telegram-smart-storage
+    paths:
+      - "supabase/functions/telegram-worker/**"
+      - "supabase/telegram-permissions.sql"
+      - "supabase/config.toml"
+      - "tests/telegram-worker-edge.test.js"
+      - ".github/workflows/telegram-worker-edge-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Type-check telegram-worker and run contract tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Run Telegram worker contract tests
+        run: node --test tests/telegram-worker-edge.test.js
+
+      - name: Type-check telegram-worker Edge Function
+        run: deno check supabase/functions/telegram-worker/index.ts
+
+      - name: Check patch whitespace
+        run: git diff --check
