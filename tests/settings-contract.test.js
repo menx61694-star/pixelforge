@@ -663,17 +663,20 @@ test("Owner Drive PYQ library exposes publish state and public publish/unpublish
 });
 
 
-test("public PYQ page offers an inline preview for published PDFs", () => {
+test("public PYQ page offers a secure canvas PDF preview for published PDFs", () => {
   const pyqHtml = read("pyq.html");
   const pyqJs = read("pyq.js");
   const pyqCss = read("pyq.css");
   assert.match(pyqHtml, /id="pyq-preview-dialog"/);
-  assert.match(pyqHtml, /id="pyq-preview-frame"/);
+  assert.match(pyqHtml, /id="pyq-preview-renderer"/);
+  assert.doesNotMatch(pyqHtml, /id="pyq-preview-frame"/);
   assert.match(pyqJs, /Preview PDF/);
   assert.match(pyqJs, /openPreview\(p\)/);
-  assert.match(pyqJs, /previewFrame\.src=paper\.url/);
-  assert.match(pyqJs, /previewFrame\.src="about:blank"/);
+  assert.match(pyqJs, /page\.render\(/);
+  assert.match(pyqJs, /script\.integrity\s*=/);
+  assert.match(pyqJs, /pdfJsPromise\s*=\s*null/);
   assert.match(pyqCss, /\.pyq-preview-dialog/);
+  assert.match(pyqCss, /\.pyq-preview-renderer/);
 });
 
 
@@ -796,6 +799,13 @@ test("public PDF preview renders pages to canvas without exposing PDF link annot
   for (const control of ["pdf-preview-renderer", "pdf-preview-prev", "pdf-preview-next", "pdf-preview-zoom-in"]) assert.ok(library.includes(control));
   assert.match(library, /page\.render\(/);
   assert.match(library, /pdfjsLib\.GlobalWorkerOptions\.workerSrc/);
+  assert.match(library, /script\.integrity\s*=/);
+  assert.match(library, /pdfJsPromise\s*=\s*null/);
   assert.match(library, /event\.preventDefault\(\); recordRecent\(\); openSecurePdf\(doc\)/);
   assert.doesNotMatch(library, /previewFrame\.src\s*=\s*doc\.url/);
+  for (const page of ["library.html", "pdf-documents.html", "books-resources.html", "exam-materials.html", "other-documents.html", "study-notes.html", "technology-guides.html"]) {
+    const html = read(page);
+    assert.match(html, /id="pdf-preview-renderer"/, page + " must include #pdf-preview-renderer");
+    assert.doesNotMatch(html, /id="pdf-preview-frame"/, page + " must not retain legacy #pdf-preview-frame");
+  }
 });

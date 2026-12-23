@@ -22,7 +22,9 @@ test("Public listing returns published metadata only and never exposes answer ke
   assert.doesNotMatch(api.slice(api.indexOf('action === "public-list"'), api.indexOf("const actor = await requireMockAdmin")), /correct_option_index|pixel_forge_mock_questions|pixel_forge_mock_attempt/);
 });
 
-test("Public page explains empty state and that timed test-taking is a later release", () => {
+test("Public page explains empty state and exposes the live Start Test launcher", () => {
   assert.match(js, /No tests published yet/);
-  assert.match(js, /Online test-taking will be enabled in the next release/);
+  assert.match(js, /Start Test/);
+  assert.match(js, /action=start-attempt/);
+  assert.match(js, /mock-test-exam\.html\?attempt=/);
 });

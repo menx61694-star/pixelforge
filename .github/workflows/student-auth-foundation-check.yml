@@ -9,7 +9,7 @@ on:
       - 'docs/PHASE-28-STUDENT-AUTH-SETUP.md'
       - '.github/workflows/student-auth-foundation-check.yml'
   push:
-    branches: [feat/student-auth-multi-provider]
+    branches: [main, feat/student-auth-multi-provider]
     paths:
       - 'supabase/functions/student-profile/**'
       - 'supabase/phase-28-student-auth-migration.sql'

@@ -7,23 +7,22 @@ const api = fs.readFileSync(path.join(root, "supabase/functions/mock-test-manage
 const admin = fs.readFileSync(path.join(root, "admin.html"), "utf8");
 const script = fs.readFileSync(path.join(root, "admin.js"), "utf8");
 
-test("Admin exposes JSON bulk import for five full-length mocks", () => {
+test("Admin exposes JSON bulk import for mock tests", () => {
   assert.match(admin, /id="mock-test-bulk-import"/);
   assert.match(admin, /id="mock-test-bulk-file"/);
-  assert.match(script, /action, \{ method: "POST", body: payload \}/);
+  assert.match(script, /mockTestRequest\("bulk-import", \{ method: "POST", body: payload \}\)/);
 });
 
-test("Bulk import enforces five tests and 120 questions per test", () => {
+test("Bulk import enforces bounded test batches and non-empty question lists", () => {
   assert.match(api, /action === "bulk-import"/);
-  assert.match(api, /tests\.length !== 5/);
-  assert.match(api, /test\.questions\.length !== 120/);
+  assert.match(api, /tests\.length < 1 \|\| tests\.length > 20/);
+  assert.match(api, /test\.questions\.length < 1/);
 });
 
-test("Bulk import enforces the official 10-section question distribution", () => {
-  assert.match(api, /const expected = \[25,5,30,8,16,8,8,8,4,8\]/);
-  assert.match(api, /section_index === sectionIndex/);
+test("Bulk import creates draft mocks with default timing and scoring", () => {
   assert.match(api, /status: "draft"/);
   assert.match(api, /duration_seconds: 7200, marks_per_question: 3, negative_marks: 1/);
+  assert.match(api, /offset \+= 500/);
 });
 
 test("Bulk import validates four-option MCQs and answer indices", () => {

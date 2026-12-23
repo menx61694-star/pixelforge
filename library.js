@@ -161,12 +161,22 @@
     pdfJsPromise = new Promise((resolve, reject) => {
       const script = document.createElement("script");
       script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+      script.integrity = "sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e";
+      script.crossOrigin = "anonymous";
       script.onload = () => {
-        if (!window.pdfjsLib) return reject(new Error("PDF viewer library did not initialize."));
+        if (!window.pdfjsLib) {
+          pdfJsPromise = null;
+          script.remove();
+          return reject(new Error("PDF viewer library did not initialize."));
+        }
         window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
         resolve(window.pdfjsLib);
       };
-      script.onerror = () => reject(new Error("Secure PDF viewer could not load. Check your internet connection and retry."));
+      script.onerror = () => {
+        pdfJsPromise = null;
+        script.remove();
+        reject(new Error("Secure PDF viewer could not load. Check your internet connection and retry."));
+      };
       document.head.append(script);
     });
     return pdfJsPromise;
