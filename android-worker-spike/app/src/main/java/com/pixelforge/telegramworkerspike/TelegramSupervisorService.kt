@@ -9,25 +9,33 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 
 /**
- * Lifecycle-only supervisor spike.
+ * Foreground supervisor service for the Telegram worker mediator.
  *
- * This service intentionally does not poll Supabase, start Telethon transfers,
- * or claim jobs. It exists to validate explicit user-started foreground-service
- * behavior before adding the production queue protocol.
+ * Keeps the service alive with an immediate persistent "Server Ready" notification
+ * and a bounded six-hour partial wake lock. When the device is paired with the
+ * PixelForge backend (stored in Android Keystore-backed SecretVault), sends a
+ * 60-second heartbeat to report online availability without touching job leases.
  */
 class TelegramSupervisorService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
+    private var heartbeatScheduler: ScheduledExecutorService? = null
+    private lateinit var workerClient: WorkerApiClient
 
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        workerClient = WorkerApiClient(SecretVault(this))
         createNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            stopHeartbeatLoop()
             releaseWakeLock()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
@@ -56,24 +64,63 @@ class TelegramSupervisorService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        startHeartbeatLoopIfPaired()
         return START_NOT_STICKY
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
         // Android 15+ dataSync services have a shared six-hour/24-hour budget.
-        // This spike stops immediately on timeout; it never tries to restart itself.
+        // Stop cleanly on timeout; never attempt an automatic restart.
+        stopHeartbeatLoop()
         releaseWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf(startId)
     }
 
     override fun onDestroy() {
+        stopHeartbeatLoop()
         releaseWakeLock()
         isRunning = false
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun startHeartbeatLoopIfPaired() {
+        if (heartbeatScheduler != null) return
+        if (!workerClient.isPaired()) return
+        val appVersion = runCatching {
+            packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+        }.getOrDefault("")
+        val scheduler = Executors.newSingleThreadScheduledExecutor { runnable ->
+            Thread(runnable, "pf-telegram-heartbeat").apply { isDaemon = true }
+        }
+        heartbeatScheduler = scheduler
+        scheduler.scheduleWithFixedDelay(
+            {
+                if (!isRunning || !workerClient.isPaired()) return@scheduleWithFixedDelay
+                val result = workerClient.sendHeartbeat(appVersion)
+                if (!isRunning) return@scheduleWithFixedDelay
+                val statusText = if (result.isSuccess) {
+                    "Server Ready · backend online"
+                } else {
+                    "Server Ready · retrying backend heartbeat"
+                }
+                runCatching {
+                    getSystemService(NotificationManager::class.java)
+                        .notify(NOTIFICATION_ID, buildNotification(statusText))
+                }
+            },
+            0L,
+            HEARTBEAT_INTERVAL_SECONDS,
+            TimeUnit.SECONDS
+        )
+    }
+
+    private fun stopHeartbeatLoop() {
+        heartbeatScheduler?.shutdownNow()
+        heartbeatScheduler = null
+    }
 
     private fun buildNotification(statusText: String): Notification {
         val builder = Notification.Builder(this, CHANNEL_ID)
@@ -136,6 +183,7 @@ class TelegramSupervisorService : Service() {
         private const val DEFAULT_STATUS_TEXT = "Server Ready · lifecycle test only · no queue activity"
         private const val CHANNEL_ID = "telegram_worker_supervisor"
         private const val NOTIFICATION_ID = 4107
+        private const val HEARTBEAT_INTERVAL_SECONDS = 60L
         private const val MAX_WAKE_LOCK_MS = 6L * 60L * 60L * 1000L
 
         @Volatile
