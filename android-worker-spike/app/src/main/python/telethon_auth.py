@@ -56,8 +56,10 @@ def connect(api_id: str, api_hash: str, session_string: str = "") -> str:
             _API_ID,
             _API_HASH,
             loop=_LOOP,
-            connection_retries=1,
-            request_retries=1,
+            connection_retries=5,
+            request_retries=5,
+            retry_delay=2,
+            auto_reconnect=True,
             timeout=20,
         )
         _run(_CLIENT.connect())
@@ -75,6 +77,33 @@ def connect(api_id: str, api_hash: str, session_string: str = "") -> str:
             except Exception:
                 pass
         return _result(ok=False, code=type(exc).__name__)
+
+
+def connection_status() -> str:
+    """Inspect existing client state without disconnecting or rebuilding it."""
+    if _CLIENT is None:
+        return _result(ok=True, connected=False, authorized=False)
+    try:
+        connected = bool(_CLIENT.is_connected())
+        if not connected:
+            return _result(ok=True, connected=False, authorized=False)
+        authorized = bool(_run(_CLIENT.is_user_authorized()))
+        return _result(ok=True, connected=True, authorized=authorized)
+    except Exception as exc:
+        return _result(ok=False, connected=False, authorized=False, code=type(exc).__name__)
+
+
+def _ensure_connected() -> bool:
+    """Reconnect the active client once after transient mobile network drops."""
+    if _CLIENT is None:
+        return False
+    if _CLIENT.is_connected():
+        return True
+    try:
+        _run(_CLIENT.connect())
+        return bool(_CLIENT.is_connected())
+    except Exception:
+        return False
 
 
 def request_code(phone: str) -> str:
@@ -131,7 +160,7 @@ def verify_2fa(password: str) -> str:
 
 
 def test_authorized_connection() -> str:
-    if _CLIENT is None or not _CLIENT.is_connected():
+    if not _ensure_connected():
         return _result(ok=False, code="NOT_CONNECTED")
     try:
         user = _run(_CLIENT.get_me())
@@ -143,7 +172,14 @@ def test_authorized_connection() -> str:
 
 
 async def _transfer_roundtrip(private_dir: str) -> dict[str, Any]:
-    if _CLIENT is None or not _CLIENT.is_connected() or not await _CLIENT.is_user_authorized():
+    if _CLIENT is None:
+        return {"ok": False, "code": "NOT_AUTHORIZED"}
+    if not _CLIENT.is_connected():
+        try:
+            await _CLIENT.connect()
+        except Exception:
+            return {"ok": False, "code": "NOT_CONNECTED"}
+    if not _CLIENT.is_connected() or not await _CLIENT.is_user_authorized():
         return {"ok": False, "code": "NOT_AUTHORIZED"}
 
     root = Path(private_dir)

@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.view.WindowManager
 import android.view.ViewGroup
 import android.widget.Button
@@ -20,6 +22,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
+    private var isBusy = false
     private lateinit var vault: SecretVault
     private lateinit var status: TextView
     private lateinit var apiId: EditText
@@ -91,6 +94,7 @@ class MainActivity : Activity() {
         action("6. Upload + download 32 KiB test file (Saved Messages)") { testFileTransfer() }
         action("Start Server Ready (foreground lifecycle test)") { requestPermissionAndStartSupervisor() }
         action("Stop Server Ready supervisor") { stopSupervisor() }
+        action("Allow uninterrupted background run (battery settings)") { openBatteryOptimizationSettings() }
         action("Disconnect & clear saved secrets") { disconnectAndClear() }
 
         status = TextView(this).apply {
@@ -110,12 +114,26 @@ class MainActivity : Activity() {
             val savedHash = vault.get(KEY_API_HASH) ?: return
             apiId.setText(savedId)
             val savedSession = vault.get(KEY_SESSION).orEmpty()
-            setStatus("Reconnecting with encrypted on-device credentials…")
-            runPython("connect", savedId, savedHash, savedSession) { result ->
-                val json = JSONObject(result)
-                setStatus(if (json.optBoolean("ok")) {
-                    "Connected: ${json.optBoolean("connected")}\\nAuthorized: ${json.optBoolean("authorized")}\\nNo chats or messages were accessed."
-                } else "Connection failed: ${json.optString("code")}")
+            setStatus("Checking encrypted Telegram connection…")
+            runPython("connection_status") { statusResult ->
+                val current = JSONObject(statusResult)
+                if (current.optBoolean("ok") && current.optBoolean("connected")) {
+                    val authorized = current.optBoolean("authorized")
+                    updateSupervisorNotification(authorized)
+                    setStatus(
+                        "Connected: true\nAuthorized: $authorized\nReused existing live session. No chats or messages were accessed."
+                    )
+                    return@runPython
+                }
+                setStatus("Reconnecting with encrypted on-device credentials…")
+                runPython("connect", savedId, savedHash, savedSession) { result ->
+                    val json = JSONObject(result)
+                    val authorized = json.optBoolean("authorized")
+                    if (json.optBoolean("ok")) updateSupervisorNotification(authorized)
+                    setStatus(if (json.optBoolean("ok")) {
+                        "Connected: ${json.optBoolean("connected")}\nAuthorized: $authorized\nNo chats or messages were accessed."
+                    } else "Connection failed: ${json.optString("code")}")
+                }
             }
         } catch (_: Exception) {
             apiHash.text.clear()
@@ -240,14 +258,44 @@ class MainActivity : Activity() {
         runPython("test_file_transfer", applicationContext.filesDir.absolutePath) { result ->
             val json = JSONObject(result)
             setStatus(if (json.optBoolean("ok")) {
-                "File transfer: PASS\\nUpload: ${json.optString("upload")}\\n" +
-                    "Download: ${json.optString("download")}\\nIntegrity: ${json.optString("integrity")}\\n" +
-                    "Bytes: ${json.optInt("bytes")}\\nSHA-256: ${json.optString("sha256")}\\n" +
+                "File transfer: PASS\nUpload: ${json.optString("upload")}\n" +
+                    "Download: ${json.optString("download")}\nIntegrity: ${json.optString("integrity")}\n" +
+                    "Bytes: ${json.optInt("bytes")}\nSHA-256: ${json.optString("sha256")}\n" +
                     "Temporary Telegram test message was deleted where Telegram accepted the delete request."
             } else {
-                "File transfer failed: ${json.optString("code")}\\n" +
+                "File transfer failed: ${json.optString("code")}\n" +
                     "If upload completed before failure, check Saved Messages for a temporary test file."
             })
+        }
+    }
+
+    private fun openBatteryOptimizationSettings() {
+        val powerManager = getSystemService(PowerManager::class.java)
+        if (powerManager != null && powerManager.isIgnoringBatteryOptimizations(packageName)) {
+            setStatus("Battery optimization is already disabled for this app.")
+            return
+        }
+        try {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            setStatus("Find PixelForge Worker Spike and set battery usage to Unrestricted to avoid Doze interruptions.")
+        } catch (error: Exception) {
+            setStatus("Could not open battery settings: ${error.javaClass.simpleName}")
+        }
+    }
+
+    private fun updateSupervisorNotification(authorized: Boolean) {
+        if (!TelegramSupervisorService.isRunning) return
+        runCatching {
+            val statusText = if (authorized) {
+                "Server Ready · Telegram authorized · lifecycle test only"
+            } else {
+                "Server Ready · Telegram sign-in needed · lifecycle test only"
+            }
+            val intent = Intent(this, TelegramSupervisorService::class.java).apply {
+                action = TelegramSupervisorService.ACTION_UPDATE_STATUS
+                putExtra(TelegramSupervisorService.EXTRA_STATUS_TEXT, statusText)
+            }
+            startService(intent)
         }
     }
 
@@ -287,7 +335,7 @@ class MainActivity : Activity() {
             } else {
                 startService(intent)
             }
-            setStatus("Server Ready supervisor requested. It only tests foreground lifecycle; no Supabase polling or Telegram jobs run yet.")
+            setStatus("Server Ready supervisor requested. It keeps the foreground service alive; queue polling is the next milestone.")
         } catch (error: Exception) {
             setStatus("Could not start foreground supervisor: ${error.javaClass.simpleName}")
         }
@@ -321,6 +369,11 @@ class MainActivity : Activity() {
     }
 
     private fun runPython(method: String, vararg args: String, callback: (String) -> Unit) {
+        if (isBusy) {
+            setStatus("Another Telegram operation is already running. Please wait a moment.")
+            return
+        }
+        isBusy = true
         setControlsEnabled(false)
         executor.execute {
             val result = runCatching {
@@ -332,6 +385,8 @@ class MainActivity : Activity() {
                     .put("code", error.javaClass.simpleName).toString()
             }
             runOnUiThread {
+                isBusy = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 setControlsEnabled(true)
                 callback(result)
             }
@@ -339,7 +394,6 @@ class MainActivity : Activity() {
     }
 
     private fun setControlsEnabled(enabled: Boolean) {
-        // Inputs remain available; status text indicates the current operation.
         status.alpha = if (enabled) 1f else 0.55f
     }
 

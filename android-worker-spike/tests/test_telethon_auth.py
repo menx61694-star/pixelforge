@@ -179,6 +179,47 @@ class TelethonAuthLifecycleTests(unittest.TestCase):
         self.assertIn('"code":"INVALID_CREDENTIAL_FORMAT"', result)
         self.assertIsNone(auth._CLIENT)
 
+    def test_connection_status_without_client_returns_disconnected(self) -> None:
+        result = auth.connection_status()
+        self.assertIn('"ok":true', result)
+        self.assertIn('"connected":false', result)
+        self.assertIn('"authorized":false', result)
+
+    def test_connection_status_reports_live_authorized_client_without_disconnecting(self) -> None:
+        client = Mock()
+        client.is_connected.return_value = True
+        auth._CLIENT = client
+        with patch.object(auth, "_run", return_value=True):
+            result = auth.connection_status()
+
+        self.assertIn('"ok":true', result)
+        self.assertIn('"connected":true', result)
+        self.assertIn('"authorized":true', result)
+        client.disconnect.assert_not_called()
+
+    def test_connect_enables_auto_reconnect_and_mobile_retries(self) -> None:
+        client = Mock()
+        client.is_connected.return_value = True
+        fake_telethon.TelegramClient.return_value = client
+        with patch.object(auth, "_run", side_effect=[None, True]):
+            result = auth.connect("12345", "a" * 32, "saved-session")
+
+        self.assertIn('"ok":true', result)
+        _, kwargs = fake_telethon.TelegramClient.call_args
+        self.assertTrue(kwargs["auto_reconnect"])
+        self.assertGreaterEqual(kwargs["connection_retries"], 5)
+        self.assertGreaterEqual(kwargs["request_retries"], 5)
+
+    def test_authorized_connection_reconnects_after_transient_drop(self) -> None:
+        client = Mock()
+        client.is_connected.side_effect = [False, True]
+        auth._CLIENT = client
+        with patch.object(auth, "_run", side_effect=[None, object()]):
+            result = auth.test_authorized_connection()
+
+        self.assertIn('"mtproto":"PASS"', result)
+        client.connect.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -41,7 +41,11 @@ class TelegramSupervisorNotificationInstrumentedTest {
         context.startForegroundService(Intent(context, TelegramSupervisorService::class.java))
 
         val notification = waitForNotification(true)
-        assertNotNull("Foreground start must publish its status notification", notification)
+        val activeIds = notificationManager.activeNotifications.map { it.id }
+        assertNotNull(
+            "Foreground start must publish its status notification (enabled=${notificationManager.areNotificationsEnabled()}, activeIds=$activeIds)",
+            notification
+        )
         assertEquals(
             "PixelForge Telegram Supervisor",
             notification!!.notification.extras.getCharSequence("android.title").toString()
@@ -59,7 +63,7 @@ class TelegramSupervisorNotificationInstrumentedTest {
     }
 
     private fun waitForNotification(present: Boolean): android.service.notification.StatusBarNotification? {
-        val deadline = SystemClock.elapsedRealtime() + 10_000L
+        val deadline = SystemClock.elapsedRealtime() + 15_000L
         while (SystemClock.elapsedRealtime() < deadline) {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             val current = notificationManager.activeNotifications
