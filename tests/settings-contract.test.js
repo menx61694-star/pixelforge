@@ -801,6 +801,9 @@ test("public PDF preview renders pages to canvas without exposing PDF link annot
   assert.match(library, /pdfjsLib\.GlobalWorkerOptions\.workerSrc/);
   assert.match(library, /script\.integrity\s*=/);
   assert.match(library, /pdfJsPromise\s*=\s*null/);
+  const isPdfDecl = library.indexOf('const isPdf = doc.ext.toLowerCase() === "pdf";');
+  const isPdfUse = library.indexOf("isPdf && state.searchConfig.pdfPreviewEnabled");
+  assert.ok(isPdfDecl !== -1 && isPdfUse !== -1 && isPdfDecl < isPdfUse, "isPdf must be declared before use in library.js");
   assert.match(library, /event\.preventDefault\(\); recordRecent\(\); openSecurePdf\(doc\)/);
   assert.doesNotMatch(library, /previewFrame\.src\s*=\s*doc\.url/);
   for (const page of ["library.html", "pdf-documents.html", "books-resources.html", "exam-materials.html", "other-documents.html", "study-notes.html", "technology-guides.html"]) {

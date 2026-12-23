@@ -305,6 +305,7 @@
         tagButton.addEventListener("click", () => { search.value = tag; state.visibleLimit = state.searchConfig.maxResults; render(); search.focus(); });
         tagList.append(tagButton);
       });
+      const isPdf = doc.ext.toLowerCase() === "pdf";
       const a = document.createElement("a"); a.href = doc.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = isPdf && state.searchConfig.pdfPreviewEnabled ? "Open document" : "Open document ↗";
       if (isPdf) a.addEventListener("click", event => { event.preventDefault(); recordRecent(); openSecurePdf(doc); });
       function recordRecent() {
@@ -313,7 +314,6 @@
         writeLocalList(RECENT_KEY, state.recent);
       }
       let previewButton = null;
-      const isPdf = doc.ext.toLowerCase() === "pdf";
       if (state.searchConfig.pdfPreviewEnabled && isPdf && previewDialog && previewRenderer) {
         previewButton = document.createElement("button");
         previewButton.type = "button"; previewButton.className = "document-preview-button"; previewButton.textContent = "Preview PDF";
