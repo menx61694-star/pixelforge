@@ -106,8 +106,8 @@ test("public homepage knowledge is admin-managed, allow-listed, and safely expos
   assert.match(migration, /jsonb_array_length\(p_value\) <= 50/);
   assert.match(adminHtml, /setting-knowledge-enabled/);
   assert.match(adminHtml, /setting-knowledge-items/);
-  assert.match(adminJs, /saveSetting\("home\.knowledge\.items"/);
-  assert.match(adminJs, /saveSetting\("home\.knowledge\.enabled"/);
+  assert.match(adminJs, /\["home\.knowledge\.items",/);
+  assert.match(adminJs, /\["home\.knowledge\.enabled",/);
   assert.match(publicScript, /action=public-content/);
   assert.match(publicScript, /textContent = facts\[next\]\.text/);
   assert.doesNotMatch(publicScript, /innerHTML\s*=\s*facts/);
@@ -163,8 +163,8 @@ test("Quick Digital Tools are admin-managed, ordered, allow-listed and exposed w
   const toolsScript = read("tools.js");
   assert.match(adminJs, /setting-tools-enabled/);
   assert.match(adminHtml, /setting-tools-items/);
-  assert.match(adminJs, /saveSetting\("home\.tools\.items"/);
-  assert.match(adminJs, /saveSetting\("home\.tools\.enabled"/);
+  assert.match(adminJs, /\["home\.tools\.items",/);
+  assert.match(adminJs, /\["home\.tools\.enabled",/);
   assert.match(edge, /home\.tools\.enabled/);
   assert.match(edge, /home\.tools\.items/);
   assert.match(edge, /unit-converter/);
@@ -235,7 +235,7 @@ test("Smart Document Search is admin-configurable and exposes only validated pub
   assert.match(adminJs, /setting-search-enabled/);
   assert.match(adminHtml, /setting-search-smart/);
   assert.match(adminHtml, /setting-search-filters/);
-  assert.match(adminJs, /saveSetting\("home\.search\.max_results"/);
+  assert.match(adminJs, /\["home\.search\.max_results",/);
   assert.match(edge, /home\.search\.smart_enabled/);
   assert.match(edge, /home\.search\.max_results/);
   assert.match(migration, /home\.search\.placeholder/);
@@ -349,7 +349,7 @@ test("Homepage Layout Manager validates a complete section order and applies vis
   const migration = read("supabase/phase-15-homepage-layout.sql");
   const layoutScript = read("layout.js");
   assert.match(adminJs, /setting-layout-sections/);
-  assert.match(adminJs, /saveSetting\("home\.layout\.sections"/);
+  assert.match(adminJs, /\["home\.layout\.sections",/);
   assert.match(edge, /home\.layout\.sections/);
   assert.match(migration, /home\.layout\.sections/);
   assert.match(migration, /jsonb_array_length\(p_value\) = 12/);
@@ -367,7 +367,7 @@ test("Popular Resources rank published documents using privacy-preserving unique
   const publicScript = read("script.js");
   const library = read("library.js");
   assert.match(adminHtml, /setting-popular-enabled/);
-  assert.match(adminJs, /saveSetting\("home\.popular\.max_items"/);
+  assert.match(adminJs, /\["home\.popular\.max_items",/);
   assert.match(edge, /action === "track-resource"/);
   assert.match(edge, /pixel_forge_track_resource_view/);
   assert.match(edge, /pixel_forge_resource_metrics/);
@@ -811,4 +811,15 @@ test("public PDF preview renders pages to canvas without exposing PDF link annot
     assert.match(html, /id="pdf-preview-renderer"/, page + " must include #pdf-preview-renderer");
     assert.doesNotMatch(html, /id="pdf-preview-frame"/, page + " must not retain legacy #pdf-preview-frame");
   }
+});
+
+test("grouped admin settings saves propagate errors and library analytics keeps Content-Type", () => {
+  const adminJs = read("admin.js");
+  assert.match(adminJs, /async function saveSettingGroup\(button, entries\)/);
+  assert.match(adminJs, /await saveSettingStrict\(key, value\)/);
+  assert.match(adminJs, /Saved " \+ savedKeys\.join\(", "\) \+ ", then failed: /);
+  const libraryJs = read("library.js");
+  const collectCall = libraryJs.slice(libraryJs.indexOf("action=collect"), libraryJs.indexOf(".catch(() => {});"));
+  assert.equal((collectCall.match(/headers\s*:/g) || []).length, 1, "analytics collect fetch must not duplicate headers key");
+  assert.match(collectCall, /"Content-Type": "application\/json"/);
 });
