@@ -11,10 +11,11 @@ test("Edge Functions retain the production admin origin even when an override is
     "supabase/functions/analytics/index.ts",
     "supabase/functions/site-settings/index.ts",
     "supabase/functions/google-drive-files/index.ts",
+    "supabase/functions/google-drive-oauth/index.ts",
   ]) {
     const source = read(file);
-    assert.match(source, /"https:\\/\\/pixelforge\\.jo3\\.org"/, file + " must always allow the production admin origin");
+    assert.match(source, /"https:\/\/pixelforge\.jo3\.org"/, file + " must always allow the production admin origin");
     assert.match(source, /PIXELFORGE_ADMIN_ORIGIN/, file + " must also support the configured origin");
-    assert.match(source, /"http:\\/\\/localhost:8000"/, file + " must retain local development origin");
+    assert.match(source, /"http:\/\/localhost:8000"/, file + " must retain local development origin");
   }
 });
